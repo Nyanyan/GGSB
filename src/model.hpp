@@ -38,6 +38,40 @@ inline double graph_range(const EvalSeries& a, const EvalSeries& b) {
     for (const auto* values : {&a, &b}) for (const auto& point : *values) range = std::max(range, std::abs(point.second));
     return std::ceil(range / 2) * 2;
 }
+// Replay GGS clock periods using the precision of the move list. Only truncate
+// to seconds when taking a snapshot, as the server does for a board update.
+struct ReplayClock {
+    ggs::ClockSetting setting;
+    int64_t left_cs, spent_cs = 0;
+    int period_moves = 0, increment_moves = 0;
+    bool extended = false;
+
+    explicit ReplayClock(const ggs::ClockSetting& s) : setting(s), left_cs(100LL * s.initial.seconds) {}
+    void play(int64_t elapsed_cs) {
+        left_cs -= elapsed_cs;
+        spent_cs += elapsed_cs;
+        const auto& ext = setting.extension;
+        const int limit = extended ? ext.moves : setting.initial.moves;
+        ++period_moves;
+        if ((!extended && left_cs < 0) || (limit && period_moves >= limit)) {
+            left_cs = (ext.non_additive ? 0 : left_cs) + 100LL * ext.seconds;
+            extended = true;
+            period_moves = 0;
+        }
+        const auto& inc = setting.increment;
+        if (++increment_moves >= inc.moves) {
+            const int64_t bonus = 100LL * inc.seconds;
+            left_cs += inc.non_additive ? std::min(spent_cs, bonus) : bonus;
+            spent_cs = 0;
+            increment_moves = 0;
+        }
+    }
+    std::optional<int> seconds() const {
+        if (std::abs(left_cs / 100) > std::numeric_limits<int>::max()) return {};
+        return int(left_cs / 100);
+    }
+};
+
 struct Game {
     std::string id;
     std::string name[2];
@@ -51,6 +85,7 @@ struct Game {
     bool has_clock = false;
     uint64_t clock_ms = 0, changed_ms = 0;
     std::vector<Position> history;
+    std::vector<std::array<std::optional<int>, 2>> clock_history;
     std::vector<ggs::MoveInfo> moves;
     std::vector<EvalPoint> evals[2];
     bool sends_eval[2]{};
@@ -90,6 +125,30 @@ struct Game {
     }
     int remaining(int c, uint64_t now, bool online) const {
         return clock_s[c] - (online && !finished && pos.to_move == c && now >= clock_ms ? int((now - clock_ms) / 1000) : 0);
+    }
+    std::optional<int> clock_at(int c, int at_ply) const {
+        if (!history_ok || at_ply < 0 || at_ply >= int(clock_history.size())) return {};
+        return clock_history[at_ply][c];
+    }
+    void record_clocks(const ggs::BoardMessage& bm) {
+        if (!history_ok) { clock_history.clear(); return; }
+        clock_history.resize(history.size());
+        for (int c = 0; c < 2; ++c) {
+            if (bm.initial_clock[c]) {
+                ReplayClock clock(*bm.initial_clock[c]);
+                for (size_t i = 0; i < history.size(); ++i) {
+                    if (i && history[i - 1].to_move == c) {
+                        if (!moves[i - 1].elapsed_cs) break;
+                        clock.play(*moves[i - 1].elapsed_cs);
+                    }
+                    if (!clock_history[i][c]) clock_history[i][c] = clock.seconds();
+                }
+            }
+            // A join may arrive while the current player is already thinking.
+            // Preserve the first reading on repeated updates of the same board.
+            auto& current = clock_history.back()[c];
+            if (!current && bm.clock[c].valid) current = bm.clock[c].seconds;
+        }
     }
     double final_score() const { return has_official_result ? result_black : score_black(pos); }
     // -1 denotes a draw; an absent result includes an aborted or unseen game.
@@ -141,6 +200,13 @@ struct Game {
         }
         clock_ms = now;
         if (bm.is_join) {
+            // Keep observed times across a reconnect or undo only for the shared prefix.
+            size_t common = 0;
+            if (!history.empty() && history.front() == bm.boards.front()) {
+                while (common < moves.size() && common < bm.moves.size()
+                    && moves[common].raw == bm.moves[common].raw) ++common;
+                clock_history.resize(std::min(clock_history.size(), common + 1));
+            } else clock_history.clear();
             history.clear(); moves.clear(); evals[0].clear(); evals[1].clear();
             received_placements.clear();
             starting_discs = 4;
@@ -181,6 +247,7 @@ struct Game {
             if (bm.move_count >= 0) ply = bm.move_count;
         }
         pos = server; active = true;
+        record_clocks(bm);
         received_placements[ply] = placed();
         if (is_game_over(pos)) finished = true;
         final_evals();

@@ -368,6 +368,7 @@ int main(int argc, char** argv) {
         auto saved = export_ggf(match.game[0], match.type); CHECK(!saved.empty());
         Match imported; std::string error;
         CHECK(import_ggf(saved, imported, error)); CHECK(imported.game[0].pos == match.game[0].pos);
+        CHECK(!imported.game[0].clock_at(BLACK, 1)); // GGSB exports no clock history.
         CHECK(imported.game[0].moves.size() == match.game[0].moves.size());
         auto saved_second = export_ggf(match.game[1], match.type);
         CHECK(import_pair_ggf(saved, saved_second, imported, error)); CHECK(imported.games() == 2);
@@ -581,6 +582,11 @@ int main(int argc, char** argv) {
             ClientModel passed; passed.receive(board_message(before_pass, "8", true), 1);
             demo_step(before_pass, random); passed.receive(board_message(before_pass, "8", false), 2);
             CHECK(passed.move_events == 0 && passed.moved_matches.empty());
+            const auto& after_pass = passed.matches.at(".902").game[0];
+            const int mover = after_pass.history[at_ply].to_move;
+            CHECK(after_pass.clock_at(mover, at_ply) > after_pass.clock_at(mover, at_ply + 1));
+            CHECK(after_pass.clock_at(mover, at_ply + 1) == after_pass.clock_s[mover]);
+            CHECK(after_pass.clock_at(1 - mover, at_ply) == after_pass.clock_at(1 - mover, at_ply + 1));
             pass_notification_checked = true; break;
         }
         CHECK(pass_notification_checked);
@@ -692,6 +698,21 @@ int main(int argc, char** argv) {
         ClientModel late_observer; late_observer.receive(past, 1);
         auto& joined = late_observer.matches.at(".501").game[0];
         CHECK(joined.history_ok && joined.ply == 8);
+        CHECK(parsed_past.initial_clock[BLACK] && parsed_past.initial_clock[BLACK]->initial.seconds == 900);
+        CHECK(parsed_past.clock[BLACK].seconds == 887);
+        CHECK(joined.clock_at(BLACK, 0) == 900 && joined.clock_at(WHITE, 0) == 888);
+        CHECK(joined.clock_at(BLACK, 4) == 900 && joined.clock_at(BLACK, 5) == 895);
+        CHECK(joined.clock_at(WHITE, 5) == 888 && joined.clock_at(WHITE, 6) == 883);
+        CHECK(!joined.clock_at(BLACK, 9) && !joined.clock_at(BLACK, -1));
+        CHECK(joined.remaining(BLACK, 5001, true) == 882 && joined.clock_at(BLACK, 8) == 895);
+        auto with_bonus = parsed_past;
+        with_bonus.initial_clock[BLACK] = ggs::parse_clock_setting("01:00,2/00:02/00:30,N2");
+        with_bonus.initial_clock[WHITE] = ggs::parse_clock_setting("01:00/00:02,N2/00:00");
+        for (auto& turn : with_bonus.moves) turn.elapsed_cs = 125;
+        Game bonus; bonus.receive(with_bonus, 1);
+        CHECK(bonus.clock_at(BLACK, 1) == 60 && bonus.clock_at(BLACK, 3) == 32);
+        CHECK(bonus.clock_at(BLACK, 5) == 32 && bonus.clock_at(BLACK, 7) == 32);
+        CHECK(bonus.clock_at(WHITE, 2) == 58 && bonus.clock_at(WHITE, 4) == 59 && bonus.clock_at(WHITE, 6) == 58);
         CHECK(joined.graph_series(BLACK) == (EvalSeries{{1, 0}, {3, 0}, {5, 3.5}, {7, 0}}));
         CHECK(joined.graph_series(WHITE) == (EvalSeries{{2, 0}, {4, 0}, {6, -2.5}, {8, 0}}));
         // The values below each ID use evaluation(), including while rewinding.
@@ -715,10 +736,20 @@ int main(int argc, char** argv) {
         continuation.history.push_back(graph_games[0].history[9]);
         continuation.pos = continuation.history.back(); continuation.ply = 9;
         late_observer.receive(historical_message(continuation, "8", false), 3);
+        CHECK(joined.clock_at(BLACK, 9) == 884 && joined.clock_at(WHITE, 9) == 875);
+        CHECK(joined.clock_at(BLACK, 8) == 895);
+        auto duplicate = historical_message(continuation, "8", false);
+        for (auto& line : duplicate.body) if (line.starts_with("bob ")) line = "bob (2300 O) 12:00";
+        late_observer.receive(duplicate, 4);
+        CHECK(joined.clock_at(WHITE, 9) == 875 && joined.clock_s[WHITE] == 720);
+        late_observer.receive(historical_message(continuation, "8", true), 5);
+        CHECK(joined.clock_at(BLACK, 9) == 884); // Rejoining retains observed times.
         CHECK(joined.graph_series(BLACK) == (EvalSeries{{1, 0}, {3, 0}, {5, 3.5}, {7, 0}, {9, 4.5}}));
         CHECK(joined.graph_series(WHITE) == white_history);
         CHECK(joined.evaluation(BLACK, 9) == 4.5);
         check_replay_evaluations(joined); // Incoming live values leave earlier numeric values intact.
+        late_observer.receive({"/os: - match .501 2300 alice 2200 bob 8 R +2.00 .91", {}}, 6);
+        CHECK(joined.finished && joined.clock_at(BLACK, 5) == 895 && joined.clock_at(WHITE, 9) == 875);
         auto silent = historical; silent.id = ".502"; silent.moves[5].has_eval = false;
         late_observer.receive(historical_message(silent, "8", true), 4);
         CHECK(late_observer.matches.at(".502").game[0].graph_series(WHITE).empty());

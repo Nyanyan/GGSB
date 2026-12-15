@@ -44,22 +44,28 @@ inline ggs::Message board_message(const Game& g, const std::string& type, bool j
         result.body.push_back("  A B C D E F G H");
         result.body.push_back(std::string(p.to_move == BLACK ? "*" : "O") + " to move");
     };
-    if (join) add_board(g.history.front());
-    auto clock = [&](int color) {
-        int sec = std::max(0, 900 - g.ply * 7 - color * 12);
+    auto clock = [&](int color, bool initial) {
+        const int turns = initial ? 0 : (g.ply + (g.history.front().to_move == color)) / 2;
+        const int sec = ((900 - color * 12) * 100 - turns * 310) / 100;
         std::ostringstream line;
         line << g.name[color] << " (" << g.rating[color] << ' ' << (color == BLACK ? '*' : 'O') << ") "
-             << sec / 60 << ':' << std::setw(2) << std::setfill('0') << sec % 60 << ",25:00//00:00";
+             << sec / 60 << ':' << std::setw(2) << std::setfill('0') << sec % 60;
+        if (initial) line << "//00:00";
+        else line << ',' << turns << ":0//00:00," << turns << ":0";
         result.body.push_back(line.str());
     };
-    clock(BLACK); clock(WHITE);
     result.body.push_back(std::to_string(g.ply) + " move(s)");
+    if (join && g.ply > 0) {
+        clock(BLACK, true); clock(WHITE, true);
+        add_board(g.history.front());
+    }
     auto add_move = [&](const ggs::MoveInfo& mv) {
         std::ostringstream line; line << mv.ply << ": " << coordinate(mv.pass ? -1 : mv.cell) << '/' << std::fixed << std::setprecision(2) << mv.eval << "/3.1";
         result.body.push_back(line.str());
     };
     if (join) for (const auto& mv : g.moves) add_move(mv);
     else if (!g.moves.empty()) add_move(g.moves.back());
+    clock(BLACK, false); clock(WHITE, false);
     add_board(g.pos); return result;
 }
 class Demo {
