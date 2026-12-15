@@ -174,9 +174,10 @@ inline void Application::draw_graph(Match& m, RectF region) {
         if (p.button({region.x + 272, region.y + 12, 60, 30}, ui::tr(U"盤2"), graph_board == 1)) graph_board = 1;
     }
     p.label(ui::tr(U"空きマス数"), 10, region.x + 18, region.y + 44, muted);
-    Line{region.x + 345, region.y + 27, region.x + 369, region.y + 27}.draw(2.5, mint);
+    const double legend_y = region.y + 27;
+    draw_eval_curves({{region.x + 345, legend_y}, {region.x + 357, legend_y}, {region.x + 369, legend_y}},
+                     {{region.x + 486, legend_y}, {region.x + 498, legend_y}, {region.x + 510, legend_y}}, false);
     p.clipped(str(m.player[0]), 12, {region.x + 377, region.y + 15, 100, 26}, mint);
-    Line{region.x + 486, region.y + 27, region.x + 510, region.y + 27}.draw(LineStyle::RoundDot, 3.4, graph_blue);
     p.clipped(str(m.player[1]), 12, {region.x + 518, region.y + 15, 100, 26}, blue);
     if (p.button({region.rightX() - 280, region.y + 12, 36, 30}, U"|‹")) seek(0);
     if (p.button({region.rightX() - 238, region.y + 12, 36, 30}, U"‹")) step_replay(-1);
@@ -222,23 +223,27 @@ inline void Application::draw_graph(Match& m, RectF region) {
         for (const auto& [ply, value] : values) points.push_back({x_for(ply), y_for(value * sign)});
         return points;
     };
-    draw_eval_curves(series_points(a, 1), series_points(b, -1), false);
-    if (a.empty() && b.empty()) p.font(ui::tr(U"評価値未受信")).drawAt(p.font_size(14), plot.center(), muted);
     const bool hovering = !p.blocked && plot.mouseOver();
     if (hovering && MouseL.down()) graph_dragging = true;
-    if (!p.blocked && (hovering || graph_dragging)) {
+    const bool show_hint = !p.blocked && (hovering || graph_dragging);
+    int hover_count = 0;
+    if (show_hint) {
         const int requested_count = Clamp(int(std::lround((Cursor::PosF().x - plot.x) / plot.w * limit)), 0, limit);
-        const int hover_count = Min(requested_count, m.max_placements(sub));
+        hover_count = Min(requested_count, m.max_placements(sub));
         double x = x_for(hover_count); Line{x, plot.y, x, plot.bottomY()}.draw(1, ColorF{text, 0.4});
-        String hint = ui::tr(U"空き ") + Format(m.empty_squares(hover_count, sub));
-        auto value_at = [&](const auto& values, double sign) { for (auto it = values.rbegin(); it != values.rend(); ++it) if (it->first <= hover_count) return signed_value(it->second * sign); return String{U"—"}; };
-        hint += U"   " + value_at(a, 1) + U" / " + value_at(b, -1);
-        p.tag(hint, {Clamp(x - 90, plot.x, plot.rightX() - 210), plot.y + 5}, text);
         Cursor::RequestStyle(CursorStyle::Hand);
         if (graph_dragging && MouseL.pressed()) drag_graph(requested_count);
     }
     const double bar_x = x_for(cursor() >= 0 ? graph_cursor(m, sub) : m.max_placements(sub));
     Line{bar_x, plot.y, bar_x, plot.bottomY()}.draw(cursor() >= 0 ? 2 : 1, cursor() >= 0 ? text : ColorF{mint, 0.65});
+    draw_eval_curves(series_points(a, 1), series_points(b, -1), false);
+    if (a.empty() && b.empty()) p.font(ui::tr(U"評価値未受信")).drawAt(p.font_size(14), plot.center(), muted);
+    if (show_hint) {
+        String hint = ui::tr(U"空き ") + Format(m.empty_squares(hover_count, sub));
+        auto value_at = [&](const auto& values, double sign) { for (auto it = values.rbegin(); it != values.rend(); ++it) if (it->first <= hover_count) return signed_value(it->second * sign); return String{U"—"}; };
+        hint += U"   " + value_at(a, 1) + U" / " + value_at(b, -1);
+        p.tag(hint, {Clamp(x_for(hover_count) - 90, plot.x, plot.rightX() - 210), plot.y + 5}, text);
+    }
 }
 
 inline void Application::draw_arena() {

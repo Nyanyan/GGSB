@@ -16,9 +16,14 @@ inline void draw_eval_curves(const LineString& green, const LineString& blue_poi
     if (green.size() > 1) green.draw(solid_width, mint);
     for (size_t i = 1; i < blue_points.size(); ++i)
         Line{blue_points[i - 1], blue_points[i]}.draw(LineStyle::RoundDot, dot_width, graph_blue);
-    if (!compact) {
-        if (!green.empty()) Circle{green.back(), 3.5}.draw(mint);
-        if (!blue_points.empty()) Circle{blue_points.back(), 3.5}.draw(graph_blue);
+    // Keep the square corners visible when both evaluations coincide.
+    const double half_side = compact ? 3.0 : 4.0;
+    const double radius = compact ? 2.0 : 2.9;
+    for (const auto& point : green)
+        RectF{point.x - half_side, point.y - half_side, half_side * 2, half_side * 2}.draw(mint);
+    for (const auto& point : blue_points) {
+        Circle{point, radius + (compact ? 0.6 : 0.8)}.draw(panel);
+        Circle{point, radius}.draw(graph_blue);
     }
 }
 inline String clock_text(int seconds) {
