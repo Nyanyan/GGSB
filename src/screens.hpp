@@ -356,29 +356,33 @@ inline void Application::draw_lobby() {
 
 inline void Application::draw_users() {
     using namespace ui;
-    constexpr int visible = 19;
-    constexpr double row_height = 34;
-    p.label(ui::tr(U"ONLINE PLAYERS"), 13, 334, 147, mint);
+    constexpr int visible = 14;
+    constexpr double row_height = 46;
+    const double name_size = p.compact_size(17), action_size = p.compact_size(16);
+    p.label(ui::tr(U"ONLINE PLAYERS"), 19, 334, 151, mint, true);
     p.input("filter", filter, {1175, 145, 272, 43}, ui::tr(U"プレイヤー名を検索"));
     if (p.button({1461, 145, 113, 43}, ui::tr(U"更新"))) refresh_users();
     p.card({332, 215, 1242, 745});
-    p.label(ui::tr(U"プレイヤー"), 12, 362, 237, muted); p.label(ui::tr(U"通常 (8)"), 12, 564, 237, muted);
-    p.label(ui::tr(U"ランダム (8r)"), 12, 665, 237, muted); p.label(ui::tr(U"状態"), 12, 771, 237, muted);
+    const auto heading = text.lerp(muted, 0.35);
+    p.label(ui::tr(U"プレイヤー"), 17, 354, 236, heading, true); p.label(ui::tr(U"通常 (8)"), 17, 532, 236, heading, true);
+    p.label(ui::tr(U"ランダム (8r)"), 17, 651, 236, heading, true); p.label(ui::tr(U"状態"), 17, 789, 236, heading, true);
     std::vector<User> users;
     for (const auto& u : model.users) if (filter.value.empty() || str(u.name).lowercased().contains(filter.value.lowercased())) users.push_back(u);
     p.scroll_list("players", {350, 280, 1195, 650}, {1558, 283, 10, visible * row_height}, int(users.size()), visible, list_offset);
     for (int i = list_offset; i < int(users.size()) && i < list_offset + visible; ++i) {
         const auto& u = users[i]; double y = 283 + (i - list_offset) * row_height;
-        p.clipped(str(u.name), 14, {362, y + 7, 186, 25});
-        p.mono(u.rating ? ToString(*u.rating, 1) : U"—").draw(p.font_size(13), Vec2{564, y + 8}, text);
-        p.mono(u.random_rating ? ToString(*u.random_rating, 1) : U"—").draw(p.font_size(13), Vec2{665, y + 8}, text);
-        p.clipped(u.state == "+" ? ui::tr(U"対局募集中") : u.state == "x" ? ui::tr(U"離席") : ui::tr(U"受付停止"), 11, {771, y + 10, 145, 20}, u.state == "+" ? mint : muted);
-        if (p.button({928, y + 2, 74, 28}, ui::tr(U"チャット"), false, true, mint, 12)) open_chat(u.name);
-        if (p.button({1012, y + 2, 101, 28}, ui::tr(U"記録・成績"), false, true, mint, 12)) select_player(u.name);
-        if (p.button({1123, y + 2, 113, 28}, ui::tr(U"プロフィール"), false, true, mint, 12)) show_player_info(u.name);
-        if (p.button({1246, y + 2, 100, 28}, ui::tr(U"対局成績"), false, true, mint, 12)) show_player_info(u.name, true);
-        if (may_match() && p.button({1356, y + 2, 189, 28}, ui::tr(U"対局を申し込む"), true, u.name != model.username && u.state != "x", mint, 12)) challenge(str(u.name));
-        Line{362, y + row_height - 1, 1547, y + row_height - 1}.draw(1, line);
+        const double center = y + 22;
+        p.clipped(str(u.name), name_size, {354, center - name_size * 0.72, 168, 36});
+        p.mono(u.rating ? ToString(*u.rating, 1) : U"—").draw(name_size, Arg::leftCenter = Vec2{532, center}, text);
+        p.mono(u.random_rating ? ToString(*u.random_rating, 1) : U"—").draw(name_size, Arg::leftCenter = Vec2{651, center}, text);
+        p.clipped(u.state == "+" ? ui::tr(U"対局募集中") : u.state == "x" ? ui::tr(U"離席") : ui::tr(U"受付停止"),
+            action_size, {789, center - action_size * 0.72, 116, 36}, u.state == "+" ? mint : heading);
+        if (p.button({904, y + 3, 100, 38}, ui::tr(U"チャット"), false, true, mint, action_size)) open_chat(u.name);
+        if (p.button({1010, y + 3, 120, 38}, ui::tr(U"記録・成績"), false, true, mint, action_size)) select_player(u.name);
+        if (p.button({1136, y + 3, 141, 38}, ui::tr(U"プロフィール"), false, true, mint, action_size)) show_player_info(u.name);
+        if (p.button({1283, y + 3, 100, 38}, ui::tr(U"対局成績"), false, true, mint, action_size)) show_player_info(u.name, true);
+        if (may_match() && p.button({1389, y + 3, 156, 38}, ui::tr(U"対局を申し込む"), true, u.name != model.username && u.state != "x", mint, action_size)) challenge(str(u.name));
+        Line{354, y + row_height - 1, 1547, y + row_height - 1}.draw(1, line);
     }
     if (users.empty()) p.font(ui::tr(U"プレイヤーなし")).drawAt(p.font_size(19), {951, 557}, muted);
 }

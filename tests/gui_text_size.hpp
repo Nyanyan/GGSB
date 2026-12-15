@@ -24,7 +24,7 @@ inline bool verify_text_size_workflow(Application& app, String& result) {
             return fail(U"selection restored after restart");
         if (reopened.legal_hints != hints || ui::theme_name() != theme || ui::language_pack().selected() != language)
             return fail(U"other display settings preserved");
-        // Player-list status, headings, ratings and names use these sizes.
+        // Compact captions and the player list both respect the user's scale.
         for (const double original_size : {11.0, 12.0, 13.0, 14.0}) for (const Font* font : {&app.p.font, &app.p.mono}) {
             const double normal_width = (*font)(U"Player 123").region(original_size).w;
             const double shown_width = (*font)(U"Player 123").region(app.p.font_size(original_size)).w;
@@ -34,12 +34,13 @@ inline bool verify_text_size_workflow(Application& app, String& result) {
         for (const double original_size : {16.0, 17.0, 18.0, 23.0, 30.0})
             if (app.p.font_size(original_size) != original_size) return fail(U"body, input and heading sizes unchanged");
         const String button_titles[] = {U"チャット", U"記録・成績", U"プロフィール", U"対局成績"};
-        const double button_widths[] = {74, 101, 113, 100};
+        const double button_widths[] = {100, 120, 141, 100};
+        if (Abs(app.p.compact_size(17) - (size == U"large" ? 22.1 : 17.0)) > 0.001) return fail(U"player-list names and ratings");
         for (int i = 0; i < 4; ++i) {
-            const double actual_size = app.p.button_font_size({0, 0, button_widths[i], 28}, button_titles[i], 12);
-            if (Abs(actual_size - (size == U"large" ? 15.6 : 12.0)) > 0.001)
+            const double actual_size = app.p.button_font_size({0, 0, button_widths[i], 38}, button_titles[i], app.p.compact_size(16));
+            if (Abs(actual_size - (size == U"large" ? 20.8 : 16.0)) > 0.001)
                 return fail(U"player-list button " + button_titles[i] + U" rendered size=" + ToString(actual_size, 3)
-                    + U", target bounds=" + Format(app.p.font(button_titles[i]).region(app.p.font_size(12)).size));
+                    + U", target bounds=" + Format(app.p.font(button_titles[i]).region(app.p.compact_size(16)).size));
         }
         if (app.command.value != U"partly typed command" || app.chat_drafts["bob"].value != U"編集中のメッセージ"
             || app.model.chats.threads.at("bob").messages.back().text != "received message"

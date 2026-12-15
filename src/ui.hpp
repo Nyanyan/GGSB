@@ -58,7 +58,8 @@ public:
     Painter() { mono.addFallback(mono_jp); }
     bool enlarge_small_text = false;
     // Enlarge compact labels only; body text and headings retain their sizes.
-    double font_size(double standard) const { return standard * (enlarge_small_text && standard <= 14 ? 1.3 : 1.0); }
+    double compact_size(double standard) const { return standard * (enlarge_small_text ? 1.3 : 1.0); }
+    double font_size(double standard) const { return standard <= 14 ? compact_size(standard) : standard; }
     std::string focus;
     std::string previous_focus;
     bool blocked = false, hit_field = false;
