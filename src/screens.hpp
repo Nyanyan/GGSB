@@ -5,6 +5,7 @@
 #include "account_application.hpp"
 #include "console_screens.hpp"
 #include "chat_screens.hpp"
+#include "player_screens.hpp"
 
 namespace ggsb {
 inline void Application::draw_shell() {
@@ -18,10 +19,14 @@ inline void Application::draw_shell() {
     for (int n = 0; n < 7; ++n) {
         const int i = nav_pages[n];
         RectF row{12, 76 + n * 40.0, 204, 38};
-        if (page == i) RectF{12, row.y + 11, 3, 20}.draw(mint);
-        p.label(nav[n], 16, 40, row.y + 7, page == i ? mint : text, page == i);
+        const bool active = page == i || (page == PlayerInfoPage && i == 2);
+        if (active) RectF{12, row.y + 11, 3, 20}.draw(mint);
+        p.label(nav[n], 16, 40, row.y + 7, active ? mint : text, active);
         if (!p.blocked && row.mouseOver()) Cursor::RequestStyle(CursorStyle::Hand);
-        if (!p.blocked && p.dragging_list.empty() && row.leftClicked()) { page = i; list_offset = 0; }
+        if (!p.blocked && p.dragging_list.empty() && row.leftClicked()) {
+            if (page != PlayerInfoPage || i != 2) list_offset = 0;
+            page = i;
+        }
     }
     Line{24, 370, 206, 370}.draw(1, line);
     p.label(ui::tr(U"チャット"), 12, 24, 386, muted, true);
@@ -69,7 +74,7 @@ inline void Application::draw_shell() {
     if (watched.empty()) p.label(ui::tr(U"なし"), 13, 24, 753, muted);
     // Header
     const String titles[] = {ui::tr(U"対局・観戦"), ui::tr(U"ロビー"), ui::tr(U"プレイヤー"), ui::tr(U"コンソール"), ui::tr(U"接続・設定"), ui::tr(U"複数対局"), ui::tr(U"記録・相手別成績")};
-    p.label(page == ChatPage ? ui::tr(U"チャット") : titles[page], 26, 256, 29, text, true);
+    p.label(page == ChatPage ? ui::tr(U"チャット") : page == PlayerInfoPage ? ui::tr(U"プレイヤー詳細") : titles[page], 26, 256, 29, text, true);
     String status = mode == Mode::Demo ? ui::tr(U"OFFLINE DEMO") : mode == Mode::Record ? ui::tr(U"RECORD REVIEW") : online() ? ui::tr(U"CONNECTED") : connection ? ui::tr(U"CONNECTING") : ui::tr(U"未接続");
     p.font(status).draw(p.font_size(12), Arg::topRight = Vec2{1496, 39}, mode == Mode::Live && !online() ? orange : muted);
     Line{254, 83, 1499, 83}.draw(1, line);
@@ -511,7 +516,8 @@ inline void Application::draw() {
     } else {
         draw_shell();
         const Transformer2D compact{Mat3x2::Translate(-76, -30), TransformCursor::Yes};
-        if (page == 0) draw_arena(); else if (page == 1) draw_lobby(); else if (page == 2) draw_users(); else if (page == 3) draw_console(); else if (page == 5) draw_mosaic(); else if (page == 6) draw_records(); else if (page == ChatPage) draw_chat(); else draw_settings();
+        if (page == PlayerInfoPage) draw_player_info();
+        else if (page == 0) draw_arena(); else if (page == 1) draw_lobby(); else if (page == 2) draw_users(); else if (page == 3) draw_console(); else if (page == 5) draw_mosaic(); else if (page == 6) draw_records(); else if (page == ChatPage) draw_chat(); else draw_settings();
     }
     draw_modal(); p.end();
     if (Scene::Time() < toast_until) {

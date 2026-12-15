@@ -40,6 +40,8 @@ void Main() {
     int session_port = 0;
     bool expected_registered = false, expected_rejected = false, session_verified = false, chat_verified = false, lobby_verified = false;
     String session_screen;
+    bool player_verified = false;
+    auto player_screen = [&]() { return session_screen == U"profile" || session_screen == U"stats"; };
     auto chat_screen = [&]() { return session_screen == U"chat" || session_screen == U"global-chat" || session_screen == U"tourney-chat" || session_screen == U"service-chat"; };
     auto chat_destination = [&]() -> std::string { return session_screen == U"global-chat" ? ".chat" : session_screen == U"tourney-chat" ? ".tourney" : session_screen == U"service-chat" ? "/os" : "bob"; };
     auto chat_test_text = [&]() -> std::string { return session_screen == U"global-chat" ? "public" : session_screen == U"tourney-chat" ? "tournament" : "private"; };
@@ -78,6 +80,8 @@ void Main() {
             else if (screen == U"requests") { app.page = 1; app.lobby_tab = 1; }
             else if (screen == U"finished") { app.page = 1; app.lobby_tab = 2; }
             else if (screen == U"players") app.page = 2;
+            else if (app.mode == ggsb::Application::Mode::Demo && (screen == U"profile" || screen == U"stats"))
+                app.show_player_info("Kurogane", screen == U"stats");
             else if (screen == U"console") app.page = 3;
             else if (screen == U"settings") app.page = 4;
             else if (screen == U"multi") app.page = 5;
@@ -160,7 +164,9 @@ void Main() {
             if (!success) return;
             session_verified = true;
         }
-        if (!session_result.empty() && !session_verified && app.online() && app.model.registered.has_value() && app.model.find_user("bob") && app.model.find_user("bob")->random_rating) {
+        // Match notifications may populate a rounded rating before both who replies arrive.
+        if (!session_result.empty() && !session_verified && app.online() && app.model.registered.has_value()
+            && app.model.who_received[0] && app.model.who_received[1] && app.model.find_user("bob")) {
             const bool success = !expected_rejected && app.page == 1 && app.model.registered == expected_registered && app.may_match() == expected_registered && !app.toast.contains(U"ERR");
             const auto* bob = app.model.find_user("bob");
             if (bob->rating != 2300.0 || bob->random_rating != 2100.2) { TextWriter result{session_result}; result.writeln(U"FAIL: two rating types"); return; }
@@ -180,13 +186,13 @@ void Main() {
             }
             TextWriter result{session_result, TextEncoding::UTF8_NO_BOM};
             const bool chat_test = chat_screen();
-            if (!success || session_screen != U"input-history") result.writeln(success ? chat_test ? U"PENDING: chat round trip" : session_screen == U"settings" ? U"PASS: login opens lobby, settings language switch and persistence after login" : U"PASS: login opens lobby, identity, match controls, quiet registration, normal/random ratings" : U"FAIL: login lobby / identity / match controls / registration toast");
+            if (success && player_screen()) result.writeln(U"PENDING: player details");
+            else if (!success || session_screen != U"input-history") result.writeln(success ? chat_test ? U"PENDING: chat round trip" : session_screen == U"settings" ? U"PASS: login opens lobby, settings language switch and persistence after login" : U"PASS: login opens lobby, identity, match controls, quiet registration, normal/random ratings" : U"FAIL: login lobby / identity / match controls / registration toast");
             if (!success) return;
             session_verified = true;
             if (session_screen == U"players") app.page = 2;
             else if (session_screen == U"settings") app.page = 4;
-            else if (session_screen == U"profile") app.show_player_info("bob");
-            else if (session_screen == U"stats") app.show_player_info("bob", true);
+            else if (player_screen()) app.show_player_info("bob", session_screen == U"stats");
             else if (session_screen == U"requests") { app.page = 1; app.lobby_tab = 1; }
             else if (session_screen == U"challenge") app.challenge();
             else if (session_screen == U"input-history") {
@@ -201,6 +207,17 @@ void Main() {
                 app.submit_conversation();
                 if (session_screen == U"service-chat") app.refresh();
             }
+        }
+        if (session_verified && !player_verified && player_screen() && app.model.player_info.status != ggsb::PlayerInfo::Status::Loading) {
+            const auto& info = app.model.player_info;
+            const bool success = app.page == ggsb::Application::PlayerInfoPage && info.player == "bob"
+                && info.status == ggsb::PlayerInfo::Status::Ready && info.stats == (session_screen == U"stats")
+                && (info.stats ? info.results.size() == 2 && info.results[0].wins == 12 && info.results[1].rating == 2100.2
+                    : info.profile.contains("name") && info.profile.at("name") == "Sample Player");
+            TextWriter result{session_result, TextEncoding::UTF8_NO_BOM};
+            result.writeln(success ? U"PASS: player details and server response" : U"FAIL: player details");
+            if (!success) return;
+            player_verified = true;
         }
         if (session_verified && !lobby_verified && session_screen == U"lobby-events" && Scene::Time() > 1.5) {
             const auto started = app.model.matches.find(".118"), ended = app.model.matches.find(".117");

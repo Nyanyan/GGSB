@@ -106,9 +106,14 @@ def run(registered, screen, screenshot, rejected=False, language=None):
                         rating = 2502.0 if service_seen else 2100.2
                         send(f"/os: who 2 change: win draw loss matches\n|alice - 2450.7@80.0\n|bob + {rating}@120.0\nREADY\n")
                     elif command == "finger bob":
-                        send(": finger bob\n|login : bob\n|name : Sample Player\n|info : GGS profile fixture\nREADY\n")
+                        send(": finger\n|login  : bob\n|name   : Sample Player\n|info   : I play 8x8 and random openings.\n"
+                             "|since  : 09 Oct 2026 18:00:00\n|idle   : 00:04:12, on line : 01:23:04\n"
+                             "|groups(+) : users\n|channs(-) : .chat .tourney\nREADY\n")
                     elif command == "t /os finger bob":
-                        send("/os: finger bob\n|rating: 8 2300.0 8r 2100.2\n|wins: 12 draws: 3 losses: 7\nREADY\n")
+                        send("/os: finger bob\n|login  : bob\n|open   : 1\n"
+                             "|Type  Rating@StDev      Inactive       AScore    Win   Draw   Loss\n"
+                             "|8     2300.0@100.0=     00:01:30+@ 97.9  +3.2     12      3      7\n"
+                             "|8r    2100.2@120.0=   2.15:41:12+@118.0  -1.1     23      7     28\nREADY\n")
                     elif command == "t /os request":
                         request_id = ".25" if service_seen else ".24"
                         send(f"/os: request 1\n|{request_id} 2300 bob 15:00/00:02/00:00 s8r14 R 2200 alice\nREADY\n")
@@ -170,6 +175,8 @@ def run(registered, screen, screenshot, rejected=False, language=None):
         keepalives = [when for command, when in zip(commands, command_times) if not command]
         assert len(keepalives) == 1 and keepalives[0] - command_times[0] >= 59, commands
         print("PASS: no 30-second lobby polling, live match/request updates, 60-second keepalive")
+    if screen in ("profile", "stats"):
+        assert "player details and server response" in result.read_text(encoding="utf-8"), result
     if screen == "profile":
         assert "finger bob" in commands and "t /os finger bob" not in commands, commands
     if screen == "stats":

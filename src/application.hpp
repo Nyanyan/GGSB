@@ -18,6 +18,8 @@ public:
     enum class Mode { Offline, Demo, Live, Record };
     static constexpr int ConnectionPage = 7;
     static constexpr int ChatPage = 8;
+    static constexpr int PlayerInfoPage = 9;
+    int player_info_offset = 0;
     static constexpr int PrivateChatVisible = 5;
     Mode mode = Mode::Offline;
     int page = ConnectionPage, lobby_tab = 0, list_offset = 0, move_offset = 0, active_board = 0, chat_offset = 0, graph_board = -1;
@@ -231,7 +233,15 @@ public:
         p.focus = "command"; p.hit_field = true; return true;
     }
     void show_player_info(const std::string& name, bool game_stats = false) {
-        if (auto info_request = player_info_command(name, game_stats); info_request && send(*info_request)) { page = 3; p.focus.clear(); }
+        const auto request = player_info_command(name, game_stats);
+        if (!request) return;
+        page = PlayerInfoPage;
+        player_info_offset = 0;
+        p.focus.clear();
+        auto& info = model.player_info;
+        info.begin(name, game_stats, now());
+        if (mode == Mode::Demo) demo.player_info(model);
+        else if (!send(*request)) info.status = PlayerInfo::Status::Disconnected;
     }
     void reset_chat_views() { chat_views.clear(); chat_drafts.clear(); match_chat_drafts.clear(); command = {}; chat_tabs_offset = 0; chat_offset = 0; }
     void open_chat(const std::string& target) {
@@ -360,6 +370,7 @@ public:
                 if (need && !m.finished && now() - m.watch_ms > 6000) { send("t /os watch + " + id); m.watch_ms = now(); }
             }
         }
+        model.player_info.tick(now(), online() || mode == Mode::Demo);
         if (playback && now() - last_playback > 650) {
             last_playback = now();
             if (auto* m = selected()) {
@@ -613,6 +624,9 @@ public:
     void draw_inspector(Match& m);
     void draw_lobby();
     void draw_users();
+    void draw_player_info();
+    void draw_player_profile();
+    void draw_player_stats();
     void draw_console();
     void draw_text_output(ConsoleBuffer& view, RectF output, const std::string& focus_id);
     void draw_chat();

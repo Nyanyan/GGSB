@@ -100,6 +100,19 @@ public:
         model.users = {{"Kurogane", "+", 2384, 2461}, {"shiro", "-", 2297, 2345}, {"parity", "+", 2254, 2408}, {"Mobility", "+", 2190, 2315}, {"corner", "+", 2040, 2102}, {"Tempo", "-", 1986, 2057}};
         model.requests[".24"] = {".24", "parity", "*", "s8r14", "15:00//00:02", "R"};
     }
+    void player_info(ClientModel& model) const {
+        auto& info = model.player_info;
+        if (info.stats) {
+            info.results = {
+                {"8", "00:12:36", model.player_rating(info.player).value_or(0), 64.1, 5.2, 138, 16, 96},
+                {"8r", "02:45:18", model.player_rating(info.player, true).value_or(0), 58.4, 8.7, 312, 27, 155}
+            };
+        } else {
+            info.profile = {{"name", info.player}, {"info", "Othello · 8×8 / Synchro"},
+                {"idle", "00:02:14"}, {"online", "01:23:45"}, {"groups", "users"}, {"channs", ".chat .tourney"}};
+        }
+        info.status = PlayerInfo::Status::Ready;
+    }
     void tick(ClientModel& model, uint64_t now) {
         if (now - last_step_ < 1600) return;
         last_step_ = now;
