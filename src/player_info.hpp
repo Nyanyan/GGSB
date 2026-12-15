@@ -1,5 +1,6 @@
 #pragma once
 #include "protocol.hpp"
+#include "challenge_rules.hpp"
 #include <map>
 #include <sstream>
 
@@ -32,30 +33,41 @@ struct PlayerInfo {
     enum class Status { Loading, Ready, NotFound, Invalid, Timeout, Disconnected };
     std::string player;
     bool stats = false;
-    Status status = Status::Loading;
+    // The profile requests both services. Keep either reply usable if the other fails.
+    Status status = Status::Loading, os_status = Status::Loading;
     uint64_t requested = 0;
-    std::map<std::string, std::string> profile;
+    std::map<std::string, std::string> profile, service;
+    std::vector<RuleLine> decline, accept;
     std::vector<PlayerResult> results;
 
     void begin(const std::string& name, bool game_stats, uint64_t now) {
         player = name;
         stats = game_stats;
         requested = now;
-        status = Status::Loading;
+        status = os_status = Status::Loading;
         profile.clear();
+        service.clear();
+        decline.clear();
+        accept.clear();
         results.clear();
     }
     void tick(uint64_t now, bool connected) {
-        if (player.empty() || status != Status::Loading) return;
-        if (!connected) status = Status::Disconnected;
-        else if (now - requested >= 10000) status = Status::Timeout;
+        if (player.empty() || (connected && now - requested < 10000)) return;
+        const auto failure = connected ? Status::Timeout : Status::Disconnected;
+        if (status == Status::Loading) status = failure;
+        if (os_status == Status::Loading) os_status = failure;
     }
+    bool loading() const { return status == Status::Loading || (!stats && os_status == Status::Loading); }
     void receive(const ggs::Message& message) {
-        if (player.empty() || status != Status::Loading) return;
+        if (player.empty() || !loading()) return;
         const auto head = ggs::tokenize(message.head);
-        if (head.size() < 2 || head[0] != (stats ? "/os:" : ":") || head[1] != "finger") return;
+        if (head.size() < 2 || head[1] != "finger") return;
+        const bool os = head[0] == "/os:";
+        if (!os && (stats || head[0] != ":")) return;
+        auto& source = os && !stats ? os_status : status;
+        if (source != Status::Loading) return;
         if (head.size() > 2 && head[2] == "ERR") {
-            if (std::find(head.begin() + 3, head.end(), player) != head.end()) status = Status::NotFound;
+            if (std::find(head.begin() + 3, head.end(), player) != head.end()) source = Status::NotFound;
             return;
         }
         if (head.size() > 2 && head[2] != player) return;
@@ -70,8 +82,15 @@ struct PlayerInfo {
         bool table = false, malformed = false;
         for (const auto& line : message.body) {
             if (ggs::trim(line).empty()) continue;
-            if (stats) {
-                if (line.find("Rating@") != std::string::npos) { table = true; continue; }
+            if (os) {
+                if (ggs::trim(line).starts_with("Type") && line.find("Rating@") != std::string::npos) { table = true; continue; }
+                if (!table) {
+                    const auto key = ggs::finger_key(line);
+                    if (!key.empty() && key.find('@') == std::string::npos) {
+                        service[key] = ggs::trim(line.substr(line.find(':') + 1));
+                        continue;
+                    }
+                }
                 PlayerResult row;
                 if (row.parse(line)) results.push_back(std::move(row));
                 else if (table) malformed = true;
@@ -91,7 +110,12 @@ struct PlayerInfo {
             }
             profile[key] = std::move(value);
         }
-        status = stats && (malformed || (results.empty() && !table)) ? Status::Invalid : Status::Ready;
+        if (os && !stats) {
+            if (service.contains("decline")) decline = explain_formula(service.at("decline"));
+            if (service.contains("accept")) accept = explain_formula(service.at("accept"));
+        }
+        source = Status::Ready;
+        if (stats) status = malformed || (results.empty() && !table) ? Status::Invalid : Status::Ready;
     }
 };
 }

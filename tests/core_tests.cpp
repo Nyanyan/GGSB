@@ -331,7 +331,12 @@ int main(int argc, char** argv) {
             using Status = PlayerInfo::Status;
             info.begin("bob", false, 1);
             details.receive({": finger", {"login  : carol", "name   : Carol"}}, 2);
-            details.receive({"/os: finger bob", {"login  : bob"}}, 3);
+            details.receive({"/os: finger bob", {"login  : bob", "open   : 2", "rated  : +", "stored (-) : 3",
+                "accept : T", "decline: !saved & (size!=8 | anti | mt1 < 60)", "Type Rating@StDev",
+                "8     2350.0@100.0=     00:01:30+@ 97.9  +3.2     12      3      7"}}, 3);
+            CHECK(info.os_status == Status::Ready && info.loading() && info.service.at("accept") == "T");
+            CHECK(info.service.at("decline") == "!saved & (size!=8 | anti | mt1 < 60)" && info.service.at("stored") == "3");
+            CHECK(info.results.size() == 1 && info.results[0].rating == 2350);
             details.receive({": finger bob", {"login  : carol"}}, 4);
             CHECK(info.status == Status::Loading && info.profile.empty());
             ggs::MessageFramer stream;
@@ -342,12 +347,14 @@ int main(int argc, char** argv) {
             CHECK(replies.size() == 2 && replies[0].text().find("hidden") == std::string::npos);
             for (const auto& reply : replies) details.receive(reply, 7);
             CHECK(info.status == Status::Ready && info.profile.at("name") == "Bob");
+            CHECK(!info.loading() && info.service.at("open") == "2");
             CHECK(info.profile.at("info") == "link: https://example.com" && info.profile.at("online") == "01:20:30");
             CHECK(info.profile.at("idle") == "00:10:00" && info.profile.at("groups") == "users" && info.profile.at("channs") == ".chat");
             CHECK(!info.profile.contains("passw") && !details.chats.threads.contains("verbose") && details.chats.threads.contains("bob"));
             stream.feed(": finger bob\n|login : bob\n|passw : hidden\n|name : Bob\nREADY\n", 8);
             CHECK(stream.take().at(0).text().find("hidden") == std::string::npos);
             info.begin("bob", true, 9);
+            CHECK(info.service.empty() && info.results.empty());
             details.receive({": finger bob", {"name: Bob"}}, 10);
             details.receive({"/os: finger ERR not found: carol", {}}, 11);
             CHECK(info.profile.empty() && info.status == Status::Loading);
@@ -374,6 +381,30 @@ int main(int argc, char** argv) {
             info.begin("bob", false, 10020);
             info.tick(10021, false);
             CHECK(info.status == Status::Disconnected);
+            info.begin("bob", false, 11000);
+            details.receive({": finger bob", {"name: Bob"}}, 11001);
+            details.receive({"/os: finger carol", {"decline: T"}}, 11002);
+            info.tick(21000, true);
+            CHECK(info.status == Status::Ready && info.os_status == Status::Timeout && info.service.empty() && !info.loading());
+            info.begin("bob", false, 22000);
+            details.receive({": finger ERR not found: bob", {}}, 22001);
+            details.receive({"/os: finger bob", {"accept : ", "decline: F"}}, 22002);
+            CHECK(info.status == Status::NotFound && info.os_status == Status::Ready && info.service.at("accept").empty());
+            CHECK(info.accept[0].label == "未設定（自動判定なし）" && info.decline[0].label == "該当なし");
+            const auto ruleset = explain_formula("!saved & (size!=8 | anti | komi | !synchro | !rand | discs<14 | discs>20 | mt1<60 | mt1 != ot1 | mt2 != ot2 | mt3 != ot3 | stored > 0 | md(+1.0) <= 0.0)");
+            CHECK(ruleset.size() == 11 && ruleset[0].label == "新規対局で、次のいずれかに該当");
+            CHECK(ruleset[6].value == "14–20" && ruleset[7].value == "60" && ruleset[7].comparison == "{x}が{n}未満");
+            CHECK(ruleset[8].label.find("延長時間") != std::string::npos && ruleset[10].label.find("1石差") != std::string::npos);
+            CHECK(explain_formula("T").front().label == "常に該当");
+            const auto mixed = explain_formula("rated & !rand | anti");
+            CHECK(mixed.size() == 5 && mixed[0].label == "次のすべてに該当" && mixed[2].label == "次のいずれかに該当" && mixed[4].depth == 2);
+            const auto grouped = explain_formula("(rated & !rand) | anti");
+            CHECK(grouped.size() == 5 && grouped[0].label == "次のいずれかに該当" && grouped[4].depth == 1);
+            CHECK(explain_formula("discs<14 & discs>20").size() == 3);
+            CHECK(explain_formula("discs<=14 | discs>20").size() == 3);
+            CHECK(explain_formula("someNewFunction(1) | rated")[1].value == "someNewFunction(1)");
+            CHECK(explain_formula("!(anti|komi)").front().value == "!(anti|komi)");
+            CHECK(explain_formula("rated | (rand").front().value == "rated | (rand");
         }
         CHECK(!token_safe("a\nb")); CHECK(supported_type("s8r14")); CHECK(!supported_type("s10r14"));
         ggs::MessageFramer framer;
