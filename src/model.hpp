@@ -465,6 +465,11 @@ public:
         else if (std::regex_match(message.head, match, private_line)) { target = sender = match[1]; text = match[2]; }
         else return false;
         if (!conversation_target(target) || target.starts_with("/")) return false;
+        // A standalone GGS finger field can look like a tell from "verbose".
+        if (target == "verbose") {
+            static const std::regex flags(R"([+-]news\s+[+-]ack\s+[+-]help\s+[+-]faq\s*)");
+            if (std::regex_match(text, flags)) return false;
+        }
         // The authentication prompt "password: " has no message body.
         if (ggs::trim(text).empty() && message.body.empty()) return false;
         for (const auto& line : message.body) text += "\n" + line;

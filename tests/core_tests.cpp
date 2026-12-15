@@ -408,6 +408,14 @@ int main(int argc, char** argv) {
         CHECK(!conversation_command("bob,carol", "hello") && !conversation_command("bob", "hello\nquit"));
         ChatBook punctuation;
         CHECK(punctuation.receive({"C++: hello: punctuation", {}}) && punctuation.threads.at("C++").messages.front().text == "hello: punctuation");
+        ClientModel profile;
+        profile.receive({"verbose: +news -ack +help -faq", {}}, 1);
+        CHECK(profile.console.back().head == "verbose: +news -ack +help -faq");
+        CHECK(!profile.chats.threads.contains("verbose") && profile.chats.received.empty());
+        profile.receive({"verbose: hello", {}}, 2);
+        CHECK(profile.chats.threads.at("verbose").messages.front().text == "hello");
+        profile.receive({"verbose: -news +ack -help +faq", {}}, 3);
+        CHECK(profile.chats.threads.at("verbose").unread == 1);
         CHECK(!chat_command("/os", "hello", "local")); CHECK(!chat_command("foo", "hello\nquit", ""));
         ClientModel chat_model; chat_model.username = "alice";
         CHECK(chat_model.chats.order == (std::vector<std::string>{".chat", ".tourney"}));
