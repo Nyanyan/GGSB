@@ -9,6 +9,18 @@
 namespace ggsb::ui {
 inline String str(const std::string& value) { return Unicode::FromUTF8(value); }
 inline String signed_value(double value, int decimals = 1) { return (value >= 0 ? U"+" : U"") + ToString(value, decimals); }
+inline void draw_eval_curves(const LineString& green, const LineString& blue_points, bool compact) {
+    const bool light = current_theme == Theme::Light;
+    const double solid_width = compact ? (light ? 2.2 : 1.6) : (light ? 2.8 : 2.0);
+    const double dot_width = compact ? 2.6 : 3.4;
+    if (green.size() > 1) green.draw(solid_width, mint);
+    for (size_t i = 1; i < blue_points.size(); ++i)
+        Line{blue_points[i - 1], blue_points[i]}.draw(LineStyle::RoundDot, dot_width, graph_blue);
+    if (!compact) {
+        if (!green.empty()) Circle{green.back(), 3.5}.draw(mint);
+        if (!blue_points.empty()) Circle{blue_points.back(), 3.5}.draw(graph_blue);
+    }
+}
 inline String clock_text(int seconds) {
     bool negative = seconds < 0; seconds = Abs(seconds);
     return (negative ? U"−" : U"") + Format(seconds / 60) + U":" + (seconds % 60 < 10 ? U"0" : U"") + Format(seconds % 60);

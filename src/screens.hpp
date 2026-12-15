@@ -174,8 +174,10 @@ inline void Application::draw_graph(Match& m, RectF region) {
         if (p.button({region.x + 272, region.y + 12, 60, 30}, ui::tr(U"盤2"), graph_board == 1)) graph_board = 1;
     }
     p.label(ui::tr(U"空きマス数"), 10, region.x + 18, region.y + 44, muted);
-    Circle{region.x + 345, region.y + 25, 3}.draw(mint); p.clipped(str(m.player[0]), 12, {region.x + 356, region.y + 15, 100, 26}, mint);
-    Circle{region.x + 470, region.y + 25, 3}.draw(graph_blue); p.clipped(str(m.player[1]), 12, {region.x + 481, region.y + 15, 100, 26}, blue);
+    Line{region.x + 345, region.y + 27, region.x + 369, region.y + 27}.draw(2.5, mint);
+    p.clipped(str(m.player[0]), 12, {region.x + 377, region.y + 15, 100, 26}, mint);
+    Line{region.x + 486, region.y + 27, region.x + 510, region.y + 27}.draw(LineStyle::RoundDot, 3.4, graph_blue);
+    p.clipped(str(m.player[1]), 12, {region.x + 518, region.y + 15, 100, 26}, blue);
     if (p.button({region.rightX() - 280, region.y + 12, 36, 30}, U"|‹")) seek(0);
     if (p.button({region.rightX() - 238, region.y + 12, 36, 30}, U"‹")) step_replay(-1);
     if (p.button({region.rightX() - 195, region.y + 12, 54, 30}, playback ? U"Ⅱ" : U"▶")) { if (cursor() < 0) seek(0); playback = !playback; last_playback = now(); }
@@ -215,13 +217,12 @@ inline void Application::draw_graph(Match& m, RectF region) {
     }
     Line{plot.rightX(), plot.y, plot.rightX(), plot.bottomY()}.draw(1, ColorF{line, 0.6});
     p.font(U"0").drawAt(p.font_size(10), {plot.rightX(), plot.bottomY() + 15}, text);
-    auto draw_series = [&](const std::vector<std::pair<int, double>>& values, ColorF color, double sign) {
+    auto series_points = [&](const EvalSeries& values, double sign) {
         LineString points;
         for (const auto& [ply, value] : values) points.push_back({x_for(ply), y_for(value * sign)});
-        if (points.size() > 1) points.draw(current_theme == Theme::Light ? 2.8 : 2.0, color);
-        if (!points.empty()) Circle{points.back(), 3.5}.draw(color);
+        return points;
     };
-    draw_series(a, mint, 1); draw_series(b, graph_blue, -1);
+    draw_eval_curves(series_points(a, 1), series_points(b, -1), false);
     if (a.empty() && b.empty()) p.font(ui::tr(U"評価値未受信")).drawAt(p.font_size(14), plot.center(), muted);
     const bool hovering = !p.blocked && plot.mouseOver();
     if (hovering && MouseL.down()) graph_dragging = true;
