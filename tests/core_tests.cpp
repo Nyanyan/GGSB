@@ -217,6 +217,16 @@ int main(int argc, char** argv) {
         CHECK(ratings.find_user("alice")->rating == 2210 && ratings.find_user("alice")->random_rating == 2460);
         ggs::ClockInfo parsed_clock;
         CHECK(!ggs::parse_clock_line("alice (23..5 *) 15:00", parsed_clock));
+        const auto setting = ggs::parse_clock_setting("15:00,25/00:02/02:00,N5");
+        CHECK(setting && setting->initial.seconds == 900 && setting->initial.moves == 25);
+        CHECK(setting->increment.seconds == 2 && setting->increment.moves == 1);
+        CHECK(setting->extension.seconds == 120 && setting->extension.moves == 5 && setting->extension.non_additive);
+        CHECK(!ggs::parse_clock_setting("00:12,9:0//00:30,9:0")); // Live counters are not a clock setting.
+        ggs::MoveInfo timed;
+        CHECK(ggs::parse_move_token("d3/1.25/3.45", timed) && timed.elapsed_cs == 345 && timed.eval == 1.25);
+        CHECK(ggs::parse_move_token("PA//0.01", timed) && timed.elapsed_cs == 1 && timed.pass);
+        CHECK(ggs::parse_move_token("d3", timed) && timed.elapsed_cs == 0);
+        CHECK(ggs::parse_move_token("d3/1.25/nan", timed) && !timed.elapsed_cs && timed.eval == 1.25);
         ggs::MatchEvent rated_event;
         CHECK(ggs::parse_match_event({"/os: + match .8 2210 alice 2300 bob s8r14 R", {}}, rated_event));
         CHECK(rated_event.row.rating[0] == 2210 && rated_event.row.rating[1] == 2300);

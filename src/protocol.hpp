@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <cerrno>
 #include "constants.hpp"
 
@@ -232,6 +233,38 @@ inline bool parse_hhmmss(std::string s, int& seconds) {
     return true;
 }
 
+struct ClockPeriod {
+    int seconds = 0, moves = 0;
+    bool non_additive = false;
+};
+struct ClockSetting {
+    ClockPeriod initial, increment{0, 1}, extension;
+};
+
+inline std::optional<ClockSetting> parse_clock_setting(const std::string& clock) {
+    static const std::regex component(R"(([^,]+)(?:,([Nn]?\d*))?)");
+    ClockSetting setting;
+    size_t start = 0;
+    for (auto* period : {&setting.initial, &setting.increment, &setting.extension}) {
+        const auto slash = clock.find('/', start);
+        const auto part = clock.substr(start, slash == std::string::npos ? slash : slash - start);
+        if (part.empty() && start == 0) return {};
+        if (!part.empty()) {
+            std::smatch match;
+            if (!std::regex_match(part, match, component) || !parse_hhmmss(match[1].str(), period->seconds) || period->seconds < 0) return {};
+            std::string moves = match[2].str();
+            if (!moves.empty() && (moves[0] == 'N' || moves[0] == 'n')) {
+                period->non_additive = true;
+                moves.erase(0, 1);
+            }
+            if (!moves.empty() && (!parse_int(moves, period->moves) || period->moves < 0)) return {};
+        }
+        if (slash == std::string::npos) return setting;
+        start = slash + 1;
+    }
+    return {};
+}
+
 /*
     @brief player / clock line in join & update messages
         "egrcd    (2556.5 *) 00:02,25:0//00:00,25:0"
@@ -244,7 +277,7 @@ struct ClockInfo {
     int seconds = 0;
 };
 
-inline bool parse_clock_line(const std::string& line, ClockInfo& out) {
+inline bool parse_clock_line(const std::string& line, ClockInfo& out, std::optional<ClockSetting>* setting = nullptr) {
     static const std::regex re(R"(^\s*(\S+)\s+\(\s*(-?[0-9.]+)\s+([*O])\s*\)\s+(\S+))");
     std::smatch m;
     if (!std::regex_search(line, m, re)) return false;
@@ -255,6 +288,7 @@ inline bool parse_clock_line(const std::string& line, ClockInfo& out) {
     std::string clock = m[4].str();
     size_t cut = clock.find_first_of(",/");
     if (!parse_hhmmss(clock.substr(0, cut), res.seconds)) return false;
+    if (setting) *setting = parse_clock_setting(clock);
     res.valid = true;
     out = res;
     return true;
@@ -272,6 +306,8 @@ struct MoveInfo {
     bool has_eval = false; // Explicit value, or a known zero in a timed move such as H7//4.44.
     double eval = 0.0;
     std::string raw;
+    // GGS omits times below 0.005 s and otherwise sends hundredths of a second.
+    std::optional<int64_t> elapsed_cs = 0;
 };
 
 inline bool parse_move_token(const std::string& token, MoveInfo& out) {
@@ -299,9 +335,13 @@ inline bool parse_move_token(const std::string& token, MoveInfo& out) {
             res.has_eval = true;
             res.eval = v;
         }
-    } else if (parts.size() == 3 && parts[1].empty()) {
+    }
+    if (parts.size() >= 3) {
         double elapsed = 0;
-        if (parse_double(parts[2], elapsed) && elapsed >= 0) res.has_eval = true;
+        if (parts.size() == 3 && parse_double(parts[2], elapsed) && elapsed >= 0 && elapsed <= std::numeric_limits<int>::max()) {
+            res.elapsed_cs = std::llround(elapsed * 100);
+            if (parts[1].empty()) res.has_eval = true;
+        } else res.elapsed_cs.reset();
     }
     res.valid = true;
     out = res;
@@ -353,6 +393,7 @@ struct BoardMessage {
     std::vector<Position> boards; // in message order; join with moves: [start, current]
     std::vector<MoveInfo> moves;  // ply >= 1, in message order
     ClockInfo clock[2];           // by color (last one in the message)
+    std::optional<ClockSetting> initial_clock[2]; // before the start board of a join with moves
 };
 
 inline bool is_board_header(const std::vector<std::string>& words) {
@@ -420,8 +461,11 @@ inline bool parse_board_message(const Message& msg, BoardMessage& out) {
             continue;
         }
         ClockInfo ci;
-        if (parse_clock_line(line, ci)) {
-            res.clock[ci.color] = ci;
+        const bool setting_line = res.is_join && res.move_count > 0 && res.boards.empty();
+        std::optional<ClockSetting> setting;
+        if (parse_clock_line(line, ci, setting_line ? &setting : nullptr)) {
+            if (setting_line) res.initial_clock[ci.color] = setting;
+            else res.clock[ci.color] = ci;
             continue;
         }
         MoveInfo mi;

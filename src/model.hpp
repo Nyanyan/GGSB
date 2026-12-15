@@ -381,23 +381,7 @@ inline bool supported_type(const std::string& type) {
     return std::regex_match(type, re);
 }
 inline bool valid_clock(const std::string& clock) {
-    if (!token_safe(clock)) return false;
-    static const std::regex component(R"(([^,]+)(?:,([Nn]?\d*))?)");
-    size_t start = 0; int parts = 0;
-    while (true) {
-        const auto slash = clock.find('/', start);
-        const auto part = clock.substr(start, slash == std::string::npos ? slash : slash - start);
-        if (++parts > 3 || (parts == 1 && part.empty())) return false;
-        if (!part.empty()) {
-            std::smatch match; int seconds = 0;
-            if (!std::regex_match(part, match, component) || !ggs::parse_hhmmss(match[1].str(), seconds) || seconds < 0) return false;
-            std::string moves = match[2].str();
-            if (!moves.empty() && (moves[0] == 'N' || moves[0] == 'n')) moves.erase(0, 1);
-            int count = 0; if (!moves.empty() && (!ggs::parse_int(moves, count) || count < 0)) return false;
-        }
-        if (slash == std::string::npos) return true;
-        start = slash + 1;
-    }
+    return token_safe(clock) && ggs::parse_clock_setting(clock).has_value();
 }
 inline std::optional<std::string> chat_command(const std::string& target, const std::string& value, const std::string& match_id) {
     if (value.empty() || value.size() > 2048 || !token_safe(target) || value.find_first_of("\r\n") != std::string::npos) return {};
