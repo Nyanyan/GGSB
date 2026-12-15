@@ -10,6 +10,7 @@
 #include <optional>
 #include <ctime>
 #include "othello.hpp"
+#include "player_info.hpp"
 
 namespace ggsb {
 inline bool server_error(const ggs::Message& message) {
@@ -559,6 +560,7 @@ public:
     std::set<std::string> stopped_watches, moved_matches;
     std::deque<ggs::Message> console;
     ChatBook chats;
+    PlayerInfo player_info;
     std::map<std::string, std::deque<std::string>> match_chat;
     std::string username, selected;
     std::optional<bool> registered;
@@ -656,6 +658,7 @@ public:
             if (fields.size() >= 2 && (fields[0] == username || fields.back() == "<=") && (fields[1] == "+" || fields[1] == "-")) registered = fields[1] == "+";
         }
         append_console(message);
+        player_info.receive(message);
         chats.own_username = username;
         chats.receive_service(message);
         if (chats.receive(message)) return;

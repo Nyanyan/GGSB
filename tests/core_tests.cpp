@@ -325,6 +325,56 @@ int main(int argc, char** argv) {
         CHECK(player_info_command("bob") == "finger bob");
         CHECK(player_info_command("bob", true) == "t /os finger bob");
         CHECK(!player_info_command("") && !player_info_command("bob\nquit") && !player_info_command("bob alice"));
+        {
+            ClientModel details;
+            auto& info = details.player_info;
+            using Status = PlayerInfo::Status;
+            info.begin("bob", false, 1);
+            details.receive({": finger", {"login  : carol", "name   : Carol"}}, 2);
+            details.receive({"/os: finger bob", {"login  : bob"}}, 3);
+            details.receive({": finger bob", {"login  : carol"}}, 4);
+            CHECK(info.status == Status::Loading && info.profile.empty());
+            ggs::MessageFramer stream;
+            stream.feed(": finger\r\nlogin  : bob\r\ndblen  : 10\r\npassw  : hidden\r\nname   : Bob\r\n", 5);
+            stream.feed("info   : link: https://example.com\nidle   : 00:10:00, on line : 01:20:30\n"
+                "verbose: +news -ack +help -faq\ngroups(+) : users\nchanns(-) : .chat\nREADY\nbob: hello\nREADY\n", 6);
+            auto replies = stream.take();
+            CHECK(replies.size() == 2 && replies[0].text().find("hidden") == std::string::npos);
+            for (const auto& reply : replies) details.receive(reply, 7);
+            CHECK(info.status == Status::Ready && info.profile.at("name") == "Bob");
+            CHECK(info.profile.at("info") == "link: https://example.com" && info.profile.at("online") == "01:20:30");
+            CHECK(info.profile.at("idle") == "00:10:00" && info.profile.at("groups") == "users" && info.profile.at("channs") == ".chat");
+            CHECK(!info.profile.contains("passw") && !details.chats.threads.contains("verbose") && details.chats.threads.contains("bob"));
+            stream.feed(": finger bob\n|login : bob\n|passw : hidden\n|name : Bob\nREADY\n", 8);
+            CHECK(stream.take().at(0).text().find("hidden") == std::string::npos);
+            info.begin("bob", true, 9);
+            details.receive({": finger bob", {"name: Bob"}}, 10);
+            details.receive({"/os: finger ERR not found: carol", {}}, 11);
+            CHECK(info.profile.empty() && info.status == Status::Loading);
+            details.receive({"/os: finger bob", {"login  : bob", "request(+) :  : ", "Type  Rating@StDev      Inactive       AScore    Win   Draw   Loss",
+                "8     1418.5@ 97.9=     00:01:30+@ 97.9 -18.8     12      1     32",
+                "8r    2301.3@123.4=1000.15:25:01+@ 67.8  +0.9  10000    231  12000",
+                "10    1720.0@350.0= ----------- +@350.0  +0.0      0      0      0"}}, 12);
+            CHECK(info.status == Status::Ready && info.results.size() == 3);
+            CHECK(info.results[0].games() == 45 && info.results[0].average == -18.8 && info.results[0].rating == 1418.5);
+            CHECK(info.results[1].inactive == "1000.15:25:01" && info.results[1].deviation == 123.4 && info.results[1].games() == 22231);
+            CHECK(info.results[2].games() == 0 && info.results[2].inactive.empty());
+            info.begin("bob", true, 13);
+            details.receive({"/os: finger bob", {"Type Rating@StDev", "8 broken row"}}, 14);
+            CHECK(info.status == Status::Invalid && info.results.empty());
+            info.begin("bob", true, 15);
+            details.receive({"/os: finger bob", {"Type Rating@StDev"}}, 16);
+            CHECK(info.status == Status::Ready && info.results.empty());
+            info.begin("bob", false, 17);
+            details.receive({": finger ERR not found: bob", {}}, 18);
+            CHECK(info.status == Status::NotFound);
+            info.begin("bob", true, 19);
+            info.tick(10019, true);
+            CHECK(info.status == Status::Timeout);
+            info.begin("bob", false, 10020);
+            info.tick(10021, false);
+            CHECK(info.status == Status::Disconnected);
+        }
         CHECK(!token_safe("a\nb")); CHECK(supported_type("s8r14")); CHECK(!supported_type("s10r14"));
         ggs::MessageFramer framer;
         const std::string raw = "/os: who 1\r\n|foo + 2300.1@100.0\r\nREADY\r\n";

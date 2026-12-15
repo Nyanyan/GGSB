@@ -111,6 +111,14 @@ struct Message {
     }
 };
 
+inline std::string finger_key(const std::string& line) {
+    const auto colon = line.find(':');
+    if (colon == std::string::npos) return {};
+    auto key = trim(line.substr(0, colon));
+    if (key.ends_with("(+)") || key.ends_with("(-)")) key = trim(key.substr(0, key.size() - 3));
+    return to_lower(key);
+}
+
 /*
     @brief split a raw TCP stream into messages
 
@@ -156,6 +164,21 @@ private:
     void on_line(std::string line) {
         while (!line.empty() && (line.back() == '\r' || line.back() == '\0')) line.pop_back();
         line = strip_ansi(line);
+        // Central GGS can send unprefixed fields. Keep them with their header
+        // and discard the self-profile password before logging or display.
+        if (has_current && (current.head == ": finger" || current.head.starts_with(": finger "))) {
+            const auto field = line.starts_with('|') ? line.substr(1) : line;
+            const auto key = finger_key(field);
+            if (key == "passw" || key == "password") return;
+            if (!line.starts_with('|') && (key == "login" || field.find(" :") != std::string::npos || key == "verbose")) {
+                static const std::vector<std::string> fields = {"login", "dblen", "name", "info", "email", "since",
+                    "last", "idle", "after", "host", "sock", "bell", "verbose", "vt100", "hear", "groups", "channs", "notify", "ignore"};
+                if (std::find(fields.begin(), fields.end(), key) != fields.end()) {
+                    current.body.push_back(field);
+                    return;
+                }
+            }
+        }
         if (!line.empty() && line[0] == '|') {
             if (has_current) current.body.emplace_back(line.substr(1));
             return;
