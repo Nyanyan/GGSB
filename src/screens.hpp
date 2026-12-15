@@ -106,8 +106,10 @@ inline void Application::draw_board(Match& m, int sub, RectF region) {
         p.label(ui::tr(U"評価値"), 11, x + 24, y + 29, muted);
         const double eval_x = x + 24 + p.font(ui::tr(U"評価値")).region(p.font_size(11)).w + 10;
         p.mono(value ? signed_value(*value) : U"—").draw(p.font_size(18), Vec2{eval_x, y + 25}, value ? text : muted);
-        bool running = m.clock_running(sub) && (online() || mode == Mode::Demo);
-        p.mono(cursor() >= 0 || !g.has_clock ? U"--:--" : clock_text(g.remaining(c, now(), running))).draw(p.font_size(20), Vec2{x + 24, y + 53}, g.remaining(c, now(), running) < 30 && g.has_clock ? red : text);
+        std::optional<int> seconds;
+        if (cursor() >= 0) seconds = g.clock_at(c, shown_ply);
+        else if (g.has_clock) seconds = g.remaining(c, now(), m.clock_running(sub) && (online() || mode == Mode::Demo));
+        p.mono(seconds ? clock_text(*seconds) : U"--:--").draw(p.font_size(20), Vec2{x + 24, y + 53}, seconds && *seconds < 30 ? red : text);
         auto normal_rating = model.player_rating(name);
         auto random_rating = model.player_rating(name, true);
         auto& current_rating = m.type.find_first_of("rR") == std::string::npos ? normal_rating : random_rating;

@@ -106,7 +106,9 @@ Click or drag the graph to review both games at the same number of placements, e
 
 **Save game** saves a GGF game record and an evaluation CSV in `App/records/`. A synchro match produces two files, `_0.ggf` and `_1.ggf`. Put both in the same folder and open either one to load both boards and the combined graph. Open GGF files through **Open game record** in Settings or by dragging and dropping them onto the app.
 
-GGF files contain the starting position, moves, player names, received evaluations and result. Per-move clock history is not saved, so the GGF clock setting is `TI[00:00]`.
+During a game or after it ends, rewinding shows both players’ remaining time at the start of the selected position. The clocks stay still while you review. For moves played before you joined, GGSB estimates the times from the clock settings and the move durations reported by GGS.
+
+GGF files contain the starting position, moves, player names, received evaluations and result. GGSB does not export clock history, so its GGF files use `TI[00:00]` and show `--:--` on replay.
 
 ### Chat and console
 
@@ -357,7 +359,9 @@ Siv3D 0.6.16で作った、GGS（Generic Game Server）用のオセロGUIです�
 
 「棋譜を保存」では、`App/records/` にGGF棋譜と評価値CSVを保存します。シンクロ戦の棋譜は `_0.ggf` と `_1.ggf` の2ファイルになります。その2ファイルを同じフォルダーに置き、どちらかを開くと2面と合算グラフで読み込めます。GGF棋譜は設定画面の「棋譜を開く」、またはドラッグ＆ドロップで開けます。
 
-GGFには開始局面・着手・選手名・受信した評価値・結果を保存します。各手の時計履歴は保存していないため、GGFの時計設定は `TI[00:00]` としています。
+対局中も終局後も、巻き戻すとその局面が始まった時点での黒と白の残り時間を表示します。履歴を見ている間は表示中の時計は進みません。観戦開始前の局面では、GGSから受け取った時計設定と各手の消費時間から残り時間を推定します。
+
+GGFには開始局面・着手・選手名・受信した評価値・結果を保存します。GGSBが保存するGGFには各手の時計履歴が含まれないため、時計設定は `TI[00:00]` となり、読み込み後の時計は `--:--` と表示されます。
 
 ### チャットとコンソール
 
