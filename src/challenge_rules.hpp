@@ -97,9 +97,9 @@ inline void describe(const Expression& expr, int depth, std::vector<RuleLine>& l
             i += 2;
         } else if (group.op == '|' && i + 1 < terms.size() && terms[i].term.starts_with("discs<")
             && terms[i+1].term.starts_with("discs>")) {
-            int low, high;
+            int low = 0, high = 0;
             if (ggs::parse_int(terms[i].term.substr(6), low) && ggs::parse_int(terms[i+1].term.substr(6), high) && low <= high) {
-                lines.emplace_back(depth + 1, "開始時の石数が範囲外", std::to_string(low) + "–" + std::to_string(high));
+                lines.emplace_back(depth + 1, "開始時の石数が{n}石の範囲外", std::to_string(low) + "–" + std::to_string(high));
                 ++i;
             } else describe(terms[i], depth + 1, lines);
         } else describe(terms[i], depth + 1, lines);

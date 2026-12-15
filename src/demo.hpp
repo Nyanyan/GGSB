@@ -110,6 +110,8 @@ public:
         } else {
             info.profile = {{"name", info.player}, {"info", "Othello · 8×8 / Synchro"},
                 {"idle", "00:02:14"}, {"online", "01:23:45"}, {"groups", "users"}, {"channs", ".chat .tourney"}};
+            info.receive({"/os: finger " + info.player, {"open: 2", "rated: +", "stored (-) : 0", "accept : T",
+                "decline: !saved & (size!=8 | anti | komi | !synchro | !rand | discs<14 | discs>20 | mt1<60 | mt1!=ot1 | mt2!=ot2 | mt3!=ot3 | stored>0 | md(+1.0)<=0.0)"}});
         }
         info.status = PlayerInfo::Status::Ready;
     }

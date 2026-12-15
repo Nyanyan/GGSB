@@ -20,6 +20,7 @@ public:
     static constexpr int ChatPage = 8;
     static constexpr int PlayerInfoPage = 9;
     int player_info_offset = 0;
+    bool show_formula_source = false;
     static constexpr int PrivateChatVisible = 5;
     Mode mode = Mode::Offline;
     int page = ConnectionPage, lobby_tab = 0, list_offset = 0, move_offset = 0, active_board = 0, chat_offset = 0, graph_board = -1;
@@ -237,11 +238,15 @@ public:
         if (!request) return;
         page = PlayerInfoPage;
         player_info_offset = 0;
+        show_formula_source = false;
         p.focus.clear();
         auto& info = model.player_info;
         info.begin(name, game_stats, now());
         if (mode == Mode::Demo) demo.player_info(model);
-        else if (!send(*request)) info.status = PlayerInfo::Status::Disconnected;
+        else {
+            if (!send(*request)) info.status = PlayerInfo::Status::Disconnected;
+            if (!game_stats && !send(*player_info_command(name, true))) info.os_status = PlayerInfo::Status::Disconnected;
+        }
     }
     void reset_chat_views() { chat_views.clear(); chat_drafts.clear(); match_chat_drafts.clear(); command = {}; chat_tabs_offset = 0; chat_offset = 0; }
     void open_chat(const std::string& target) {

@@ -110,7 +110,9 @@ def run(registered, screen, screenshot, rejected=False, language=None):
                              "|since  : 09 Oct 2026 18:00:00\n|idle   : 00:04:12, on line : 01:23:04\n"
                              "|groups(+) : users\n|channs(-) : .chat .tourney\nREADY\n")
                     elif command == "t /os finger bob":
-                        send("/os: finger bob\n|login  : bob\n|open   : 1\n"
+                        send("/os: finger bob\n|login  : bob\n|open   : 2\n|rated  : +\n|stored (-) : 1\n|accept : T\n"
+                             "|decline: !saved & (size!=8 | anti | komi | !synchro | !rand | discs<14 | discs>20 | "
+                             "mt1<60 | mt1 != ot1 | mt2 != ot2 | mt3 != ot3 | stored > 0 | md(+1.0) <= 0.0)\n"
                              "|Type  Rating@StDev      Inactive       AScore    Win   Draw   Loss\n"
                              "|8     2300.0@100.0=     00:01:30+@ 97.9  +3.2     12      3      7\n"
                              "|8r    2100.2@120.0=   2.15:41:12+@118.0  -1.1     23      7     28\nREADY\n")
@@ -178,7 +180,7 @@ def run(registered, screen, screenshot, rejected=False, language=None):
     if screen in ("profile", "stats"):
         assert "player details and server response" in result.read_text(encoding="utf-8"), result
     if screen == "profile":
-        assert "finger bob" in commands and "t /os finger bob" not in commands, commands
+        assert commands.count("finger bob") == 1 and commands.count("t /os finger bob") == 1, commands
     if screen == "stats":
         assert "t /os finger bob" in commands and "finger bob" not in commands, commands
     if screen == "chat":

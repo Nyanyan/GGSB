@@ -208,12 +208,14 @@ void Main() {
                 if (session_screen == U"service-chat") app.refresh();
             }
         }
-        if (session_verified && !player_verified && player_screen() && app.model.player_info.status != ggsb::PlayerInfo::Status::Loading) {
+        if (session_verified && !player_verified && player_screen() && !app.model.player_info.loading()) {
             const auto& info = app.model.player_info;
             const bool success = app.page == ggsb::Application::PlayerInfoPage && info.player == "bob"
                 && info.status == ggsb::PlayerInfo::Status::Ready && info.stats == (session_screen == U"stats")
                 && (info.stats ? info.results.size() == 2 && info.results[0].wins == 12 && info.results[1].rating == 2100.2
-                    : info.profile.contains("name") && info.profile.at("name") == "Sample Player");
+                    : info.profile.contains("name") && info.profile.at("name") == "Sample Player"
+                        && info.os_status == ggsb::PlayerInfo::Status::Ready && info.decline.size() == 11
+                        && info.accept.size() == 1 && info.service.at("stored") == "1");
             TextWriter result{session_result, TextEncoding::UTF8_NO_BOM};
             result.writeln(success ? U"PASS: player details and server response" : U"FAIL: player details");
             if (!success) return;

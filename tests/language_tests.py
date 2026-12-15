@@ -12,5 +12,10 @@ assert ja["ロビー"] == "ロビー" and ja["CONNECTED"] == "接続済み", "Ja
 for path in (root / "src").glob("*.hpp"):
     for key in re.findall(r'ui::tr\(U"((?:[^"\\]|\\.)*)"\)', path.read_text(encoding="utf-8")):
         assert key in en, (path, key)
+# Rule explanations are translated after the server's expression is parsed.
+rules = (root / "src/challenge_rules.hpp").read_text(encoding="utf-8")
+for key in re.findall(r'"([^"\n]*[ぁ-んァ-ン一-龯][^"\n]*)"', rules):
+    assert key in en, key
+    assert sorted(re.findall(r"{\w+}", en[key])) == sorted(re.findall(r"{\w+}", ja[key])), key
 assert en["ロビー"] == "Lobby" and en["言語"] == "Language"
 print(f"PASS: {len(en)} entries in English and Japanese, matching keys, UI coverage")
