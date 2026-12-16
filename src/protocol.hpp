@@ -169,7 +169,7 @@ private:
         if (has_current && (current.head == ": finger" || current.head.starts_with(": finger "))) {
             const auto field = line.starts_with('|') ? line.substr(1) : line;
             const auto key = finger_key(field);
-            if (key == "passw" || key == "password") return;
+            if (key == "passw" || key == "password" || key == "email" || key == "host" || key == "sock") return;
             if (!line.starts_with('|') && (key == "login" || field.find(" :") != std::string::npos || key == "verbose")) {
                 static const std::vector<std::string> fields = {"login", "dblen", "name", "info", "email", "since",
                     "last", "idle", "after", "host", "sock", "bell", "verbose", "vt100", "hear", "groups", "channs", "notify", "ignore"};

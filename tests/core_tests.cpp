@@ -7,6 +7,7 @@
 #include "../src/scroll.hpp"
 #include "../src/sound_settings.hpp"
 #include "../src/input_history.hpp"
+#include "../src/server_settings.hpp"
 
 static int checks = 0;
 #define CHECK(value) do { ++checks; if (!(value)) throw std::runtime_error(std::string("line ") + std::to_string(__LINE__) + ": " #value); } while (false)
@@ -323,6 +324,34 @@ int main(int argc, char** argv) {
         CHECK(latest_ratings.player_rating("alice") == 2299.9 && latest_ratings.player_rating("bob") == 0);
         CHECK(!latest_ratings.player_rating("unknown"));
         CHECK(player_info_command("bob") == "finger bob");
+        {
+            PlayerInfo self;
+            self.begin("alice", false, 1);
+            self.receive({": finger", {"login  : alice", "info   : Hello", "hear   : +", "groups(+) : users",
+                "bell   : -t +nc", "verbose: +news -ack", "notify(-) : bob"}});
+            self.receive({"/os: finger alice", {"decline: size != 8", "accept : T", "open   : 1", "rated  : +",
+                "stored (-) : 3", "request(+) :  : ", "notify (+) : * bob", "ignore (-) : ", "bell   : -w +p -r"}});
+            const auto before = editable_settings(self);
+            CHECK(before.at("stored.alert") == "-" && before.at("request.alert") == "+" && !before.contains("stored"));
+            CHECK(server_update(self, before).commands.empty());
+            const auto changes = server_update(self, {{"decline","!saved & (size!=8 | anti)"}, {"accept",""}, {"open","03"},
+                {"rated","-"}, {"stored.alert","+"}, {"bell.r","+"}, {"bell.p","-"}, {"notify","carol bob"},
+                {"ggs.notify","bob dan"}, {"ggs.groups.alert","-"}, {"ggs.bell.t","+"}, {"ggs.info","Test"}});
+            const std::vector<std::string> expected = {"t /os aform", "t /os dform !saved & (size!=8 | anti)", "group -",
+                "info Test", "notify + dan", "t /os notify - *", "t /os notify + carol", "t /os open 3", "t /os rated -",
+                "t /os stored +", "bell +t", "t /os bell -p +r"};
+            CHECK(changes.commands == expected && !changes.confirmed(before));
+            auto reply = changes.expected;
+            reply["decline"] = "!saved&(size!=8|anti)";
+            reply["notify"] = "bob carol";
+            CHECK(changes.confirmed(reply));
+            for (const auto& [key, value] : ServerValues{{"decline","T\nquit"}, {"accept","(T"}, {"open","-1"},
+                {"ignore","*"}, {"notify","alice"}, {"stored","+"}, {"ggs.info","a\rb"}, {"rated","1"}}) {
+                const auto rejected = server_update(self, {{key, value}});
+                CHECK(rejected.invalid == key && rejected.commands.empty());
+            }
+            CHECK(server_update(self, {{"decline",""}}).commands.front() == "t /os dform");
+        }
         CHECK(player_info_command("bob", true) == "t /os finger bob");
         CHECK(!player_info_command("") && !player_info_command("bob\nquit") && !player_info_command("bob alice"));
         {
@@ -351,7 +380,7 @@ int main(int argc, char** argv) {
             CHECK(info.profile.at("info") == "link: https://example.com" && info.profile.at("online") == "01:20:30");
             CHECK(info.profile.at("idle") == "00:10:00" && info.profile.at("groups") == "users" && info.profile.at("channs") == ".chat");
             CHECK(!info.profile.contains("passw") && !details.chats.threads.contains("verbose") && details.chats.threads.contains("bob"));
-            stream.feed(": finger bob\n|login : bob\n|passw : hidden\n|name : Bob\nREADY\n", 8);
+            stream.feed(": finger bob\n|login : bob\n|passw : hidden\n|email : hidden\n|host : hidden\n|sock : hidden\n|name : Bob\nREADY\n", 8);
             CHECK(stream.take().at(0).text().find("hidden") == std::string::npos);
             info.begin("bob", true, 9);
             CHECK(info.service.empty() && info.results.empty());

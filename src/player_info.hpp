@@ -82,10 +82,14 @@ struct PlayerInfo {
         bool table = false, malformed = false;
         for (const auto& line : message.body) {
             if (ggs::trim(line).empty()) continue;
+            const auto key = ggs::finger_key(line);
+            const auto label = ggs::trim(line.substr(0, line.find(':')));
+            // The sign in "stored (+) : 3" is separate from the count.
+            if (!table && (label.ends_with("(+)") || label.ends_with("(-)")))
+                (os ? service : profile)[key + ".alert"] = label.substr(label.size() - 2, 1);
             if (os) {
                 if (ggs::trim(line).starts_with("Type") && line.find("Rating@") != std::string::npos) { table = true; continue; }
                 if (!table) {
-                    const auto key = ggs::finger_key(line);
                     if (!key.empty() && key.find('@') == std::string::npos) {
                         service[key] = ggs::trim(line.substr(line.find(':') + 1));
                         continue;
@@ -96,9 +100,9 @@ struct PlayerInfo {
                 else if (table) malformed = true;
                 continue;
             }
-            const auto key = ggs::finger_key(line);
             if (key != "name" && key != "info" && key != "since" && key != "last" && key != "idle"
-                && key != "after" && key != "groups" && key != "channs") continue;
+                && key != "bell" && key != "verbose" && key != "notify" && key != "ignore"
+                && key != "after" && key != "groups" && key != "channs" && key != "hear" && key != "vt100") continue;
             auto value = ggs::trim(line.substr(line.find(':') + 1));
             if (key == "idle") {
                 const auto comma = value.find(',');
@@ -108,7 +112,8 @@ struct PlayerInfo {
                     value = ggs::trim(value.substr(0, comma));
                 }
             }
-            profile[key] = std::move(value);
+            if (key == "info" && profile.contains(key)) profile[key] += "\n" + value;
+            else profile[key] = std::move(value);
         }
         if (os && !stats) {
             if (service.contains("decline")) decline = explain_formula(service.at("decline"));
