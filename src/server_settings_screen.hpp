@@ -157,7 +157,7 @@ inline void Application::draw_server_settings() {
                 start += length;
             }
         }
-        note(ui::tr(U"色付きの条件にマウスを合わせると意味を表示し、クリックするとその位置を編集できます。自動辞退が優先です。"), 822);
+        note(ui::tr(U"通常の申込は辞退を先に判定します。大会対局は対象外です。"), 822);
     } else if (editor.tab == 1) {
         heading(ui::tr(U"対局サービスの通知") + U"   /os", 309);
         toggle("request.alert", ui::tr(U"対局申込の通知") + U"   request", 364, 375);

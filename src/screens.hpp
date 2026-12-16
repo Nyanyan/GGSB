@@ -120,7 +120,7 @@ inline void Application::draw_board(Match& m, int sub, RectF region) {
         auto normal_rating = model.player_rating(name);
         auto random_rating = model.player_rating(name, true);
         auto& current_rating = m.type.find_first_of("rR") == std::string::npos ? normal_rating : random_rating;
-        if (!current_rating && g.rating[c]) current_rating = g.rating[c];
+        if (!model.guest(name) && !current_rating && g.rating[c]) current_rating = g.rating[c];
         p.label(U"8  " + (normal_rating ? ToString(*normal_rating, 0) : U"—"), 10, x + 111, y + 53, muted);
         p.label(U"8r " + (random_rating ? ToString(*random_rating, 0) : U"—"), 10, x + 111, y + 68, muted);
         if (g.active && !g.finished && cursor() < 0 && g.pos.to_move == c && m.clock_running(sub)) RectF{x, region.y + 127, column, 2}.draw(mint);

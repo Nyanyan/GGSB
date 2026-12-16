@@ -323,6 +323,22 @@ int main(int argc, char** argv) {
         CHECK(latest_ratings.player_rating("alice", true) == 2450.7 && latest_ratings.player_rating("bob", true) == -1.5);
         CHECK(latest_ratings.player_rating("alice") == 2299.9 && latest_ratings.player_rating("bob") == 0);
         CHECK(!latest_ratings.player_rating("unknown"));
+        {
+            ClientModel roster;
+            roster.username = "alice";
+            roster.receive({"/os: who 2", {"alice - 2100@100", "bob + 1720@100"}}, 1);
+            ggs::MessageFramer stream;
+            stream.feed(": who 2 idle online\nalice + 00:12 01:01 <=\n|bob - 00:00 00:05\nREADY\n", 2);
+            for (const auto& msg : stream.take()) roster.receive(msg, 2);
+            CHECK(roster.registered == true && roster.player_rating("alice") == 2100);
+            CHECK(roster.guest("bob") && !roster.find_user("bob")->rating);
+            roster.receive({"/os: who 1", {"bob + 1777@100"}, "8r"}, 3);
+            CHECK(!roster.player_rating("bob", true) && !roster.find_user("bob")->random_rating);
+            roster.receive({": who 1", {"bob + 00:00 00:05"}}, 4);
+            CHECK(roster.player_rating("bob", true) == 1777);
+            roster.receive({"/os: finger bob", {"login  : bob", "level  : 0"}}, 5);
+            CHECK(!roster.player_rating("bob") && !roster.player_rating("bob", true));
+        }
         CHECK(player_info_command("bob") == "finger bob");
         {
             PlayerInfo self;

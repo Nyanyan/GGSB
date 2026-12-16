@@ -246,7 +246,7 @@ public:
         connection->subscribe_all(!custom_notify.contains(SoundSettings::key(sound_scope(), model.username)));
         connection->start(); page = ConnectionPage; modal.clear(); p.focus.clear(); notify(ui::tr(U"接続を開始しました"));
     }
-    void refresh_users() { send("t /os who 8 a"); send("t /os who 8r a"); }
+    void refresh_users() { send("who"); send("t /os who 8 a"); send("t /os who 8r a"); }
     void refresh() { send("t /os match"); refresh_users(); send("t /os request"); }
     bool submit_command() {
         if (command.value.empty() || !send(command.value.toUTF8())) return false;

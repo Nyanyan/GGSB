@@ -564,6 +564,15 @@ public:
     std::map<std::string, std::deque<std::string>> match_chat;
     std::string username, selected;
     std::optional<bool> registered;
+    std::set<std::string> guests;
+    bool guest(const std::string& name) const {
+        return name == username && registered.has_value() ? !*registered : guests.contains(name);
+    }
+    void record_registration(const std::string& name, bool member) {
+        if (name == username) registered = member;
+        if (member) guests.erase(name);
+        else guests.insert(name);
+    }
     uint64_t console_first_line = 0;
     uint64_t move_events = 0;
     const User* find_user(const std::string& name) const {
@@ -571,6 +580,7 @@ public:
         return it == users.end() ? nullptr : &*it;
     }
     std::optional<double> player_rating(const std::string& name, bool random = false) const {
+        if (guest(name)) return {};
         if (const auto found = rating_cache.find(name); found != rating_cache.end()) {
             const auto& value = random ? found->second.random_rating : found->second.rating;
             if (value) return value;
@@ -593,7 +603,7 @@ public:
         for (int idx : {first, 1 - first}) for (const auto& [name, row] : who_snapshots[idx]) {
             auto& u = combined[name]; u.name = name;
             if (!row.state.empty()) u.state = row.state;
-            if (const auto found = rating_cache.find(name); found != rating_cache.end()) {
+            if (const auto found = rating_cache.find(name); !guest(name) && found != rating_cache.end()) {
                 u.rating = found->second.rating; u.random_rating = found->second.random_rating;
             }
         }
@@ -651,11 +661,31 @@ public:
     }
     void clear_console() { for (const auto& message : console) console_first_line += 1 + message.body.size(); console.clear(); }
     void receive(const ggs::Message& message, uint64_t now, const std::string& received_at = {}) {
-        if (unregistered_notice(message)) { registered = false; return; }
+        if (unregistered_notice(message)) { record_registration(username, false); rebuild_users(); return; }
         const auto central_header = ggs::tokenize(message.head);
-        if (central_header.size() >= 2 && central_header[0] == ":" && central_header[1] == "who") for (const auto& row : message.body) {
-            const auto fields = ggs::tokenize(row);
-            if (fields.size() >= 2 && (fields[0] == username || fields.back() == "<=") && (fields[1] == "+" || fields[1] == "-")) registered = fields[1] == "+";
+        // Only central "who" reports registration. The /os sign means open/closed.
+        if (central_header.size() >= 2 && central_header[0] == ":" && central_header[1] == "who") {
+            for (const auto& row : message.body) {
+                const auto fields = ggs::tokenize(row);
+                if (fields.size() < 2 || (fields[1] != "+" && fields[1] != "-")) continue;
+                record_registration(fields[0], fields[1] == "+");
+                if (fields.back() == "<=") registered = fields[1] == "+";
+            }
+            rebuild_users();
+        }
+        if (central_header.size() >= 2 && central_header[0] == "/os:" && central_header[1] == "finger") {
+            std::string name = central_header.size() == 3 ? central_header[2] : "";
+            int level = -1;
+            for (const auto& row : message.body) {
+                const auto key = ggs::finger_key(row);
+                if (key == "login") {
+                    const auto login = ggs::trim(row.substr(row.find(':') + 1));
+                    if (!name.empty() && login != name) { name.clear(); break; }
+                    name = login;
+                }
+                if (key == "level") ggs::parse_int(ggs::trim(row.substr(row.find(':') + 1)), level);
+            }
+            if (!name.empty() && level >= 0) { record_registration(name, level > 0); rebuild_users(); }
         }
         append_console(message);
         player_info.receive(message);

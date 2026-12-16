@@ -164,6 +164,13 @@ private:
     void on_line(std::string line) {
         while (!line.empty() && (line.back() == '\r' || line.back() == '\0')) line.pop_back();
         line = strip_ansi(line);
+        if (has_current && current.head.starts_with(": who ") && !line.starts_with('|')) {
+            const auto row = tokenize(line);
+            if (row.size() >= 4 && (row[1] == "+" || row[1] == "-") && row[2].find(':') != std::string::npos && row[3].find(':') != std::string::npos) {
+                current.body.push_back(line);
+                return;
+            }
+        }
         // Central GGS can send unprefixed fields. Keep them with their header
         // and discard the self-profile password before logging or display.
         if (has_current && (current.head == ": finger" || current.head.starts_with(": finger "))) {

@@ -38,7 +38,8 @@ inline void Application::draw_player_profile() {
     for (int i = 0; i < 2; ++i) {
         const double y = 291 + i * 86;
         auto rating = model.player_rating(info.player, i == 1);
-        for (const auto& row : info.results) if (row.type == (i ? "8r" : "8")) rating = row.rating;
+        if (!model.guest(info.player))
+            for (const auto& row : info.results) if (row.type == (i ? "8r" : "8")) rating = row.rating;
         p.label(i == 0 ? ui::tr(U"通常 (8)") : ui::tr(U"ランダム (8r)"), 19, 362, y, text);
         p.mono(rating ? ToString(*rating, 1) : U"—").draw(36, Vec2{362, y + 32}, i == 0 ? mint : blue);
     }
@@ -120,7 +121,7 @@ inline void Application::draw_player_profile() {
             if (explanation.empty()) { add(title, ui::tr(U"情報なし"), muted); return; }
             const auto& raw = info.service.at(key);
             if (show_formula_source) {
-                add(title, raw.empty() ? ui::tr(U"空の式") : String{}, accent);
+                add(title, raw.empty() ? ui::tr(U"空") : String{}, accent);
                 if (!raw.empty()) {
                     for (auto& row : formula_rows(p, raw, info.player, 755))
                         lines.push_back({{}, {}, 12, accent, std::move(row)});
@@ -143,7 +144,6 @@ inline void Application::draw_player_profile() {
         };
         rule(true);
         rule(false);
-        if (show_formula_source) add({}, ui::tr(U"式の各条件にマウスを合わせると意味を確認できます。"), muted);
         add({}, ui::tr(U"通常の申込は辞退を先に判定します。大会対局は対象外です。"), text.lerp(muted, 0.42));
     }
     add({}, {});
@@ -227,7 +227,8 @@ inline void Application::draw_player_stats() {
         const double y = 609 + (i - player_info_offset) * 70;
         const String type = r.type == "8" ? ui::tr(U"通常 (8)") : r.type == "8r" ? ui::tr(U"ランダム (8r)") : str(r.type);
         p.clipped(type, 20, {x[0], y - 3, 158, 32}, text, true);
-        const String cells[] = {ToString(r.rating, 1), ToString(r.deviation, 1), Format(r.games()), Format(r.wins),
+        const bool guest = model.guest(model.player_info.player);
+        const String cells[] = {guest ? U"—" : ToString(r.rating, 1), guest ? U"—" : ToString(r.deviation, 1), Format(r.games()), Format(r.wins),
             Format(r.draws), Format(r.losses), rate(r.wins, r.draws, r.games()), r.games() ? signed_value(r.average) : U"—",
             r.inactive.empty() ? U"—" : str(r.inactive)};
         for (int col = 1; col < 10; ++col)
