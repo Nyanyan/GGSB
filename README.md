@@ -101,6 +101,10 @@ Server history fetched when tracking starts provides a baseline, so matches from
 
 Tracking sessions and results are saved automatically in `App/records/players.ggsb` and restored after restarting. The previous saved contents remain in a `.bak` file. Statistics are kept separately for each server host and port, and demo samples are kept separate from real records.
 
+### Selecting and copying text
+
+Drag across text and press **Ctrl+C**. Right-click a label, button or formula to copy the entire item, including text hidden by an ellipsis. With no selection, hover over a formula condition and press **Ctrl+C** to copy its explanation. Passwords are excluded. GGSB hides ratings for players marked as guests by GGS.
+
 ### Evaluation graphs and game records
 
 The graph's horizontal axis is the number of empty squares in the position. It decreases from left to right, with a fixed range based on the starting position: 60→0 for the usual four starting discs, or 50→0 for 14 starting discs. A pass does not change the number of empty squares.
@@ -122,6 +126,8 @@ Click or drag the graph to review both games at the same number of placements, e
 During a game or after it ends, rewinding shows both players’ remaining time at the start of the selected position. The clocks stay still while you review. For moves played before you joined, GGSB estimates the times from the clock settings and the move durations reported by GGS.
 
 GGF files contain the starting position, moves, player names, received evaluations and result. GGSB does not export clock history, so its GGF files use `TI[00:00]` and show `--:--` on replay.
+
+**Copy moves** copies the selected board's full transcript as consecutive coordinates such as `d3c3`, omitting forced passes. For random or other nonstandard starts, the first line gives the starting board from a1 to h8 (`X` black, `O` white, `-` empty), a space and the side to move. The second line contains the moves. **Copy GGF** includes passes and available evaluations. In synchro matches, first select the board in the moves panel.
 
 ### Chat and console
 
@@ -367,6 +373,10 @@ Siv3D 0.6.16で作った、GGS（Generic Game Server）用のオセロGUIです�
 
 記録区間と結果は `App/records/players.ggsb` に自動保存し、再起動後も引き継ぎます。前回の保存内容は `.bak` に残します。接続先のホスト・ポートごとに集計を分け、デモのサンプルは実際の記録に混ぜません。
 
+### 文字の選択とコピー
+
+文字をドラッグして **Ctrl+C** でコピーできます。ラベルやボタン、条件式を右クリックすると、省略された部分も含めて項目全体をコピーします。何も選択していない状態で条件にマウスを合わせ、**Ctrl+C** を押すと説明文をコピーできます。パスワードはコピーできません。GGSで未登録と判定されたプレイヤーのレートは非表示になります。
+
 ### 評価値グラフと棋譜
 
 グラフの横軸は、その局面の空きマス数です。左から右へ減り、通常の4石からなら60→0、14石からなら50→0の範囲で固定します。パスでは空きマス数は変わりません。
@@ -388,6 +398,8 @@ Siv3D 0.6.16で作った、GGS（Generic Game Server）用のオセロGUIです�
 対局中も終局後も、巻き戻すとその局面が始まった時点での黒と白の残り時間を表示します。履歴を見ている間は表示中の時計は進みません。観戦開始前の局面では、GGSから受け取った時計設定と各手の消費時間から残り時間を推定します。
 
 GGFには開始局面・着手・選手名・受信した評価値・結果を保存します。GGSBが保存するGGFには各手の時計履歴が含まれないため、時計設定は `TI[00:00]` となり、読み込み後の時計は `--:--` と表示されます。
+
+「棋譜をコピー」で選択中の盤の着手列を `d3c3` のように連結してコピーします。パスは省略します。ランダム開始など初期配置が通常と異なる場合、1行目はa1からh8までの64マス（黒は `X`、白は `O`、空きは `-`）と半角スペース、手番の `X` または `O` です。2行目に着手列が続きます。「GGFをコピー」にはパスや取得済みの評価値も含まれます。シンクロ戦では棋譜欄の「盤1」「盤2」で対象を選びます。
 
 ### チャットとコンソール
 
