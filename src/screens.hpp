@@ -442,7 +442,8 @@ inline void Application::draw_connection_form(bool startup) {
     p.label(ui::tr(U"ID / ユーザー名"), 13, 706, 423, muted); p.input("username", username, {706, 449, 505, 42}, ui::tr(U"GGSのログイン名"));
     p.label(ui::tr(U"パスワード"), 13, 706, 509, muted); bool enter = p.input("password", password, {706, 535, 505, 42}, ui::tr(U"パスワード"), true);
     p.toggle({706, 596, 505, 39}, ui::tr(U"接続時にID・パスワードを保存"), save_login);
-    if (p.button({706, 658, 343, 38}, selected_account.empty() ? ui::tr(U"アカウントを保存") : ui::tr(U"変更を保存"), true, accounts.writable())) save_account();
+    const bool is_new_account = selected_account.empty();
+    if (p.button({706, 658, 343, 38}, is_new_account ? ui::tr(U"アカウントを保存") : ui::tr(U"変更を保存"), is_new_account, accounts.writable())) save_account();
     if (p.button({1065, 658, 146, 38}, ui::tr(U"削除"), false, accounts.writable() && accounts.find(selected_account), red)) delete_account();
     if (startup) {
         if (connection) {
