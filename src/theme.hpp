@@ -29,8 +29,8 @@ inline const ThemeColors light_colors{
     // Brighter than mint so the graph lines also differ in lightness.
     {66 / 255.0, 142 / 255.0, 219 / 255.0}
 };
-inline Theme current_theme = Theme::Dark;
-inline ThemeColors active_colors = dark_colors;
+inline Theme current_theme = Theme::Light;
+inline ThemeColors active_colors = light_colors;
 // References keep existing drawing code on the current palette after a switch.
 inline const s3d::ColorF &background = active_colors.background, &panel = active_colors.panel, &raised = active_colors.raised;
 inline const s3d::ColorF &line = active_colors.line, &text = active_colors.text, &muted = active_colors.muted;
@@ -46,7 +46,7 @@ inline const s3d::ColorF logo_green{88 / 255.0, 205 / 255.0, 164 / 255.0}, logo_
 
 inline s3d::String theme_name() { return current_theme == Theme::Light ? U"light" : U"dark"; }
 inline void select_theme(const s3d::String& name) {
-    current_theme = name == U"light" ? Theme::Light : Theme::Dark;
+    current_theme = name == U"dark" ? Theme::Dark : Theme::Light;
     active_colors = current_theme == Theme::Light ? light_colors : dark_colors;
     s3d::Scene::SetBackground(background);
 }

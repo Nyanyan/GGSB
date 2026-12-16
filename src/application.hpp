@@ -87,7 +87,7 @@ public:
         }
         animations = settings.getOr<bool>(U"view.animations", true);
         ui::language_pack().select(settings.getOr<String>(U"view.language", U"en"));
-        set_theme(settings.getOr<String>(U"view.theme", U"dark"), false);
+        set_theme(settings.getOr<String>(U"view.theme", U"light"), false);
         p.enlarge_small_text = settings.getOr<bool>(U"view.enlarge_small_text", false);
         if (accounts.load(account_error)) if (const auto* account = accounts.find(accounts.preferred())) select_account(account->id);
         Wave wave(4410, Arg::sampleRate = 44100);

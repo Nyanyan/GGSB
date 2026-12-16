@@ -5,7 +5,7 @@ namespace ggsb {
 inline bool verify_theme_workflow(Application& app, String& result) {
     using namespace ui;
     auto fail = [&](const String& message) { result = U"FAIL: theme / " + message; return false; };
-    if (current_theme != Theme::Dark || background != dark_colors.background) return fail(U"dark default");
+    if (current_theme != Theme::Light || background != light_colors.background) return fail(U"light default");
     const auto original_audio = app.audio;
     app.audio.set_volume(37);
     app.set_language(U"ja");
@@ -39,7 +39,7 @@ inline bool verify_theme_workflow(Application& app, String& result) {
     if (!invalid.save(U"settings.ini")) return fail(U"invalid setting fixture");
     {
         Application reopened;
-        if (current_theme != Theme::Dark || background != dark_colors.background) return fail(U"invalid setting fallback");
+        if (current_theme != Theme::Light || background != light_colors.background) return fail(U"invalid setting fallback");
     }
     app.audio = original_audio;
     app.set_language(U"en");

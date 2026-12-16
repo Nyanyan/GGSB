@@ -24,7 +24,7 @@ Unregistered accounts can watch matches. The app does not show an error just bec
 
 Display settings and the last server address are saved in `App/settings.ini`. You can select an ID and password from the accounts saved on the connection screen.
 
-Dark is the default theme. Select **Dark** or **Light** under **Theme** in Settings or on the connection screen. The change takes effect immediately and is remembered the next time you start the app.
+Light is the default theme. An existing theme preference takes priority. Select **Dark** or **Light** under **Theme** in Settings or on the connection screen. The change takes effect immediately and is remembered the next time you start the app.
 
 Enable **Enlarge small text** in Settings to enlarge compact labels and supporting information by 30%. Player names, ratings and status labels in the player list are included. Body text, input fields and headings keep their current size. The setting takes effect immediately and is saved for the next launch.
 
@@ -207,7 +207,7 @@ Network tests use a mock server at 127.0.0.1 to verify registered and unregister
 
 GUI tests copy only the executable and runtime files into a dedicated folder under `build/`. They do not load your usual `App/settings.ini`, saved accounts or game records, and they check afterward that your connection settings have not changed.
 
-The GUI smoke test also verifies closing and reopening chats, retaining drafts, stopping and restarting watching, and ignoring delayed updates to stopped watches. Audio checks measure placement and notification output, reduced volume, zero volume, per-conversation muting and the global chat setting. Restart checks verify that volume and conversation preferences are restored. Theme checks cover the dark default, switching, persistence, invalid settings and text/button contrast. Add `-CaptureThemes` to save screen previews for both themes under `build/`. Use `--theme dark` / `light` to preview a theme without saving it.
+The GUI smoke test also verifies closing and reopening chats, retaining drafts, stopping and restarting watching, and ignoring delayed updates to stopped watches. Audio checks measure placement and notification output, reduced volume, zero volume, per-conversation muting and the global chat setting. Restart checks verify that volume and conversation preferences are restored. Theme checks cover the light default, switching, persistence, invalid settings and text/button contrast. Add `-CaptureThemes` to save screen previews for both themes under `build/`. Use `--theme dark` / `light` to preview a theme without saving it.
 
 With Python 3, run `python tests/gui_session_smoke.py` to check registered and unregistered login in the actual app. This test connects only to a local mock server and verifies the lobby after login, both ratings, the destinations of profile and game-statistics queries, private and public chat sending and receiving, visibility of playing controls, and the absence of playing-setting commands for unregistered accounts.
 
@@ -279,7 +279,7 @@ Siv3D 0.6.16で作った、GGS（Generic Game Server）用のオセロGUIです�
 
 表示設定と前回の接続先は `App/settings.ini` に保存します。IDとパスワードは、接続画面で保存したアカウントから選べます。
 
-テーマの既定はダークです。設定画面または接続画面の「テーマ」で「ダーク」「ライト」を選ぶと、すぐに配色が切り替わります。選択は保存され、次回の起動にも引き継ぎます。
+初回起動時はライトテーマです。保存済みのテーマがあれば、その設定を優先します。設定画面または接続画面の「テーマ」で「ダーク」「ライト」を選ぶと、すぐに配色が切り替わります。選択は保存され、次回の起動にも引き継ぎます。
 
 設定画面の「小さい文字を大きくする」をオンにすると、補助情報などの小さい文字だけを30%拡大します。プレイヤー一覧の名前・レーティング・状態表示も対象です。本文や入力欄、見出しのサイズはそのままです。設定はすぐに反映され、次回の起動にも引き継ぎます。
 
@@ -460,7 +460,7 @@ MinGWの `g++` がある環境で実行できます。
 
 GUIテストは実行ファイルとランタイムだけを `build/` 内の専用フォルダーへコピーして実行します。普段使う `App/settings.ini`、保存済みアカウント、対局記録をテストに読み込まず、実行後にも接続設定が変わっていないことを確認します。
 
-テーマのテストでは、ダークの初期設定、切り替えと保存、不正な設定値からの復帰、文字とボタンのコントラストを確認します。`./tools/gui-smoke.ps1 -CaptureThemes` で両テーマの画面画像を `build/` に保存できます。起動オプションの `--theme dark` / `light` は、設定を保存せずに配色を確認するときに使えます。
+テーマのテストでは、ライトの初期設定、切り替えと保存、不正な設定値からの復帰、文字とボタンのコントラストを確認します。`./tools/gui-smoke.ps1 -CaptureThemes` で両テーマの画面画像を `build/` に保存できます。起動オプションの `--theme dark` / `light` は、設定を保存せずに配色を確認するときに使えます。
 
 GUIの動作確認では、チャットを閉じて開き直す操作、下書きの保持、観戦の終了と再開も検証します。観戦終了後に遅れて届いた盤面通知で観戦が再開しないことも確認します。音の検証では、着手音と通知音の出力、音量を下げた場合と0％にした場合、会話ごとのミュートと全体のチャット通知設定を確認します。また、再起動後に音量と会話ごとの設定を復元できることも検証します。
 
