@@ -31,6 +31,8 @@ copy /Y "$(TargetPath)" "$(ProjectDir)App\GGSB.exe"</Command></PostBuildEvent>
   <ItemGroup><ClInclude Include="tests\gui_text_size.hpp" /></ItemGroup>
   <ItemGroup><ClInclude Include="src\player_info.hpp" /><ClInclude Include="src\player_screens.hpp" /><ClInclude Include="src\challenge_rules.hpp" /></ItemGroup>
   <ItemGroup><ClInclude Include="src\formula_ui.hpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="src\text_selection.hpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="tests\gui_selection.hpp" /></ItemGroup>
   <ItemGroup><ClInclude Include="src\server_settings.hpp" /></ItemGroup>
   <ItemGroup><ClInclude Include="src\server_settings_screen.hpp" /></ItemGroup>
   <ItemGroup><ResourceCompile Include="App\Resource.rc" /></ItemGroup>

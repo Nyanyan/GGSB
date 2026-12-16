@@ -37,7 +37,9 @@ inline std::vector<FormulaRow> formula_rows(const Painter& p, const std::string&
 struct FormulaTip {
     String message;
     Vec2 anchor{};
-    void row(const Painter& p, const FormulaRow& pieces, Vec2 pos, ColorF color, Vec2 cursor) {
+    void row(const Painter& p, const FormulaRow& pieces, Vec2 pos, ColorF color, Vec2 cursor, int group = 0, const String& full = {}) {
+        const auto origin = pos;
+        String value;
         for (const auto& piece : pieces) {
             const RectF box = p.mono(piece.source).region(20, pos);
             const bool over = !p.blocked && !piece.help.empty() && box.intersects(cursor);
@@ -48,11 +50,14 @@ struct FormulaTip {
                 anchor = cursor;
             }
             p.mono(piece.source).draw(20, pos, color);
+            value += piece.source;
             pos.x += box.w;
         }
+        if (!p.blocked) p.selection.add(p.mono, value, 20, p.mono(value).region(20, origin), full, group);
     }
     void draw(const Painter& p) const {
         if (message.empty()) return;
+        p.selection.tooltip(message);
         const double w = Min(880.0, p.font(message).region(19).w + 40);
         const RectF box{Clamp(anchor.x - 16, 332.0, 1574.0 - w), anchor.y > 861 ? anchor.y - 66 : anchor.y + 25, w, 52};
         box.draw(panel).drawFrame(1.5, mint);

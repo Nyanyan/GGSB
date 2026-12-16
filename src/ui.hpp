@@ -5,6 +5,7 @@
 #include "language.hpp"
 #include "input_history.hpp"
 #include "theme.hpp"
+#include "text_selection.hpp"
 
 namespace ggsb::ui {
 inline String str(const std::string& value) { return Unicode::FromUTF8(value); }
@@ -89,7 +90,22 @@ public:
             thumb.draw(dragging_list == id ? mint : track.mouseOver() ? text : muted);
         }
     }
-    void begin() { hit_field = false; fields.clear(); previous_focus = focus; }
+    mutable TextSelection selection;
+    Vec2 press_start{};
+    mutable bool click_pending = false;
+    void begin() {
+        selection.begin(); hit_field = false; fields.clear(); previous_focus = focus;
+        if (MouseL.down()) { press_start = Cursor::PosF(); click_pending = true; }
+        if (press_start.distanceFrom(Cursor::PosF()) > 3) click_pending = false;
+    }
+    // Dragging across the text of a control must not activate it.
+    bool clicked(const RectF& box) const {
+        if (!click_pending || blocked || !MouseL.up() || !box.mouseOver()) return false;
+        const Vec2 origin = Graphics2D::GetLocalTransform().transformPoint(box.pos);
+        if (!RectF{origin, box.size}.intersects(press_start)) return false;
+        click_pending = false;
+        return true;
+    }
     void end() {
         if (MouseL.down() && !hit_field && focus == previous_focus) focus.clear();
         if (KeyTab.down() && !fields.empty()) {
@@ -98,10 +114,43 @@ public:
             focus = fields[(i + (KeyShift.pressed() ? int(fields.size()) - 1 : 1)) % fields.size()];
         }
     }
-    void label(const String& s, double size, double x, double y, ColorF color = text, bool strong = false) const {
-        (strong ? bold : font)(s).draw(font_size(size), Vec2{x, y}, color);
+    template<class Position>
+    void draw(const Font& f, const String& value, double size, Position pos, ColorF color) const {
+        const auto box = f(value).draw(size, pos, color);
+        if (!blocked) selection.add(f, value, size, box);
     }
-    void clipped(const String& s, double size, const RectF& region, ColorF color = text, bool strong = false, bool monospaced = false) const {
+    void draw_at(const Font& f, const String& value, double size, Vec2 center, ColorF color) const {
+        const auto box = f(value).drawAt(size, center, color);
+        if (!blocked) selection.add(f, value, size, box);
+    }
+    void draw(const Font& f, const String& value, double size, RectF area, ColorF color) const {
+        f(value).draw(size, area, color);
+        if (blocked || value.empty()) return;
+        // Keep wrapped match chat selectable by line and copy the full message on right-click.
+        const auto widths = f(value).getXAdvances(size);
+        const double height = f(U"M").region(size).h;
+        const int group = selection.group();
+        const double bottom = area.bottomY();
+        double width = 0;
+        size_t start = 0;
+        for (size_t i = 0; i <= value.size(); ++i) {
+            const double advance = i < widths.size() ? widths[i] : size;
+            if (i == value.size() || value[i] == U'\n' || width + advance > area.w) {
+                selection.add(f, value.substr(start, i - start), size, {area.pos, width, height}, value, group);
+                area.y += height;
+                if (i == value.size() || area.y >= bottom - 1) break;
+                start = i;
+                width = 0;
+                if (value[i] == U'\n') { ++start; continue; }
+            }
+            width += advance;
+        }
+    }
+    void label(const String& s, double size, double x, double y, ColorF color = text, bool strong = false) const {
+        draw(strong ? bold : font, s, font_size(size), Vec2{x, y}, color);
+    }
+    void clipped(const String& s, double size, const RectF& region, ColorF color = text, bool strong = false, bool monospaced = false,
+                 bool selectable = true, const String& full = {}) const {
         String value = s;
         size = font_size(size);
         const auto& f = monospaced ? mono : strong ? bold : font;
@@ -115,7 +164,8 @@ public:
             value.resize(lo);
             value += U"…";
         }
-        f(value).draw(size, region.pos, color);
+        const auto box = f(value).draw(size, region.pos, color);
+        if (!blocked && selectable) selection.add(f, value, size, box, full.empty() ? s : full);
     }
     void card(RectF r, double = 0) const { r.draw(panel); }
     double button_font_size(RectF r, const String& title, double standard_size = 16) const {
@@ -132,9 +182,9 @@ public:
         ColorF bg = primary && enabled ? fill : raised;
         r.draw(bg).drawFrame(hover ? 1.5 : 1, enabled && (hover || primary) ? accent : line);
         const double size = button_font_size(r, title, text_size);
-        font(title).drawAt(size, r.center(), !enabled ? muted : primary ? on_accent : text);
+        draw_at(font, title, size, r.center(), !enabled ? muted : primary ? on_accent : text);
         if (hover) Cursor::RequestStyle(CursorStyle::Hand);
-        return enabled && r.leftClicked();
+        return enabled && clicked(r);
     }
     bool close_button(RectF r, bool enabled = true) const {
         const bool clicked = button(r, U"", false, enabled);
@@ -148,9 +198,9 @@ public:
         clipped(title, 18, {r.x, r.y + 5, r.w - 38, r.h - 5});
         RectF track{r.rightX() - 24, r.y + 7, 24, 24};
         track.drawFrame(1, value ? mint : muted);
-        if (value) font(U"✓").drawAt(19, track.center(), mint);
+        if (value) draw_at(font, U"✓", 19, track.center(), mint);
         if (!blocked && r.mouseOver()) Cursor::RequestStyle(CursorStyle::Hand);
-        if (!blocked && r.leftClicked()) { value = !value; return true; }
+        if (clicked(r)) { value = !value; return true; }
         return false;
     }
     bool slider(const std::string& id, RectF r, int& value) {
@@ -212,7 +262,7 @@ public:
         String shown = secret ? String(state.value.size(), U'•') : state.value;
         String editing = active ? TextInput::GetEditingText() : U"";
         shown.insert(Min(state.cursor, shown.size()), secret ? String(editing.size(), U'•') : editing);
-        if (shown.empty() && editing.empty()) input_font(placeholder).draw(17, Vec2{r.x + 12, r.y + 10}, muted);
+        if (shown.empty() && editing.empty()) draw(input_font, placeholder, 17, Vec2{r.x + 12, r.y + 10}, muted);
         else {
             RectF content{r.x + 12, r.y + 9, r.w - 24, r.h - 14};
             // Keep the insertion point visible when editing a long command.
@@ -228,7 +278,7 @@ public:
                 shown = shown.substr(lo);
             }
             if (active && state.all) RectF{content.x, content.y + 2, Min(content.w, input_font(shown).region(17).w), 23}.draw(ColorF{mint, 0.2});
-            clipped(shown, 17, content, text, false, monospaced);
+            clipped(shown, 17, content, text, false, monospaced, !secret, state.value);
             if (active && std::fmod(Scene::Time(), 1.0) < 0.55 && !state.all)
                 Line{content.x + input_font(prefix).region(17).w, content.y + 2, content.x + input_font(prefix).region(17).w, content.y + 23}.draw(1.5, mint);
             if (active && !editing.empty()) Platform::Windows::TextInput::DrawCandidateWindow(font, {r.x, r.bottomY() + 4}, panel, raised, line, text);

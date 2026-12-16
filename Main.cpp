@@ -4,6 +4,7 @@
 #include "tests/gui_input_history.hpp"
 #include "tests/gui_theme.hpp"
 #include "tests/gui_text_size.hpp"
+#include "tests/gui_selection.hpp"
 
 void Main() {
     FileSystem::ChangeCurrentDirectory(FileSystem::ParentPath(FileSystem::ModulePath()));
@@ -118,7 +119,8 @@ void Main() {
             tip.row(app.p, rows.front(), {0, 0}, ggsb::ui::orange, {155, 10});
             if (!tip.message.contains(U"20")) { result = U"FAIL: decline hover upper limit"; success = false; }
         }
-        if (success) result += U", dark/light theme switching, restart persistence, invalid setting fallback and text/button contrast, small text enlargement/persistence/draft and selection preservation, unchanged body/input/headings";
+        if (success) success = ggsb::verify_text_selection(app.p, result);
+        if (success) result += U", dark/light theme switching, restart persistence, invalid setting fallback and text/button contrast, small text enlargement/persistence/draft and selection preservation, unchanged body/input/headings, selectable labels/buttons/formulas and masked password exclusion";
         TextWriter writer{verification_path, TextEncoding::UTF8_NO_BOM}; writer.writeln(result);
         if (!success) return;
     }

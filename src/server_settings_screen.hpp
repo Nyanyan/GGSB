@@ -135,17 +135,18 @@ inline void Application::draw_server_settings() {
             if (rows.size() > 3) p.scroll_list(key, {364, y + 91, 1178, 89}, {1531, y + 91, 10, 89}, int(rows.size()), 3, offset);
             else offset = 0;
             const double cell = p.mono(U"M").region(20).w;
+            const int group = p.selection.group();
             size_t start = 0;
             for (int j = 0; j < offset + 3 && j < int(rows.size()); ++j) {
                 size_t length = 0;
                 for (const auto& piece : rows[j]) length += piece.source.size();
                 if (j >= offset) {
                     const Vec2 pos{364, y + 92 + 29 * (j - offset)};
-                    tip.row(p, rows[j], pos, i ? mint : orange, Cursor::PosF());
+                    tip.row(p, rows[j], pos, i ? mint : orange, Cursor::PosF(), group, str(raw));
                     const RectF row{pos, length * cell, 29};
                     if (!p.blocked && row.mouseOver()) {
                         Cursor::RequestStyle(CursorStyle::IBeam);
-                        if (row.leftClicked()) {
+                        if (p.clicked(row)) {
                             auto& field = editor.fields.at(key);
                             field.cursor = Min(field.value.size(), start + size_t((Cursor::PosF().x - pos.x) / cell + 0.5));
                             field.all = false;

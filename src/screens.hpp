@@ -24,7 +24,7 @@ inline void Application::draw_shell() {
         if (active) RectF{12, row.y + 11, 3, 20}.draw(mint);
         p.label(nav[n], 16, 40, row.y + 7, active ? mint : text, active);
         if (!p.blocked && row.mouseOver()) Cursor::RequestStyle(CursorStyle::Hand);
-        if (!p.blocked && p.dragging_list.empty() && row.leftClicked()) {
+        if (!p.blocked && p.dragging_list.empty() && p.clicked(row)) {
             if (page != PlayerInfoPage || i != 2) list_offset = 0;
             page = i;
         }
@@ -39,11 +39,11 @@ inline void Application::draw_shell() {
         p.clipped(str(target), 15, {24, y + 6, global ? 57.0 : closable ? 122.0 : 143.0, 23}, active ? mint : text, active);
         if (global) p.label(ui::tr(U"全体"), 12, 84, y + 8, muted);
         const auto& thread = model.chats.threads.at(target);
-        if (thread.unread) p.mono(Format(thread.unread)).draw(p.font_size(11), Arg::topRight = Vec2{closable ? 173.0 : 200.0, y + 8}, mint);
+        if (thread.unread) p.draw(p.mono, Format(thread.unread), p.font_size(11), Arg::topRight = Vec2{closable ? 173.0 : 200.0, y + 8}, mint);
         const bool closed = closable && p.close_button({180, y + 5, 24, 24});
         if (closed) { close_chat(target); return; }
         if (!p.blocked && row.mouseOver()) Cursor::RequestStyle(CursorStyle::Hand);
-        if (!p.blocked && p.dragging_list.empty() && row.leftClicked()) open_chat(target);
+        if (!p.blocked && p.dragging_list.empty() && p.clicked(row)) open_chat(target);
     };
     chat_tab(".chat", 412, true);
     chat_tab(".tourney", 450);
@@ -70,7 +70,7 @@ inline void Application::draw_shell() {
         p.clipped((finished ? ui::tr(U"終局") + U" · " : U"") + (m.games() == 2 ? U"SYNC" : U"8×8") + U" · " + str(m.display_id()), 9, {24, y + 46, 143, 15}, muted);
         const bool stopped = model.can_stop_watching(id) && p.close_button({180, y + 18, 24, 24});
         if (stopped) { stop_watching(id); continue; }
-        if (!p.blocked && p.dragging_list.empty() && r.leftClicked()) { choose_match(id); page = 0; }
+        if (!p.blocked && p.dragging_list.empty() && p.clicked(r)) { choose_match(id); page = 0; }
     }
     if (watched.empty()) p.label(ui::tr(U"なし"), 13, 24, 753, muted);
     // Header
@@ -78,7 +78,7 @@ inline void Application::draw_shell() {
     p.label(page == ChatPage ? ui::tr(U"チャット") : page == PlayerInfoPage ? ui::tr(U"プレイヤー詳細")
         : page == ServerSettingsPage ? ui::tr(U"GGSアカウント設定") : titles[page], 26, 256, 29, text, true);
     String status = mode == Mode::Demo ? ui::tr(U"OFFLINE DEMO") : mode == Mode::Record ? ui::tr(U"RECORD REVIEW") : online() ? ui::tr(U"CONNECTED") : connection ? ui::tr(U"CONNECTING") : ui::tr(U"未接続");
-    p.font(status).draw(p.font_size(12), Arg::topRight = Vec2{1496, 39}, mode == Mode::Live && !online() ? orange : muted);
+    p.draw(p.font, status, p.font_size(12), Arg::topRight = Vec2{1496, 39}, mode == Mode::Live && !online() ? orange : muted);
     Line{254, 83, 1499, 83}.draw(1, line);
     // Status bar
     RectF{0, 976, 1524, 24}.draw(background);
@@ -112,11 +112,11 @@ inline void Application::draw_board(Match& m, int sub, RectF region) {
         const auto value = g.evaluation(c, shown_ply);
         p.label(ui::tr(U"評価値"), 11, x + 24, y + 29, muted);
         const double eval_x = x + 24 + p.font(ui::tr(U"評価値")).region(p.font_size(11)).w + 10;
-        p.mono(value ? signed_value(*value) : U"—").draw(p.font_size(18), Vec2{eval_x, y + 25}, value ? text : muted);
+        p.draw(p.mono, value ? signed_value(*value) : U"—", p.font_size(18), Vec2{eval_x, y + 25}, value ? text : muted);
         std::optional<int> seconds;
         if (cursor() >= 0) seconds = g.clock_at(c, shown_ply);
         else if (g.has_clock) seconds = g.remaining(c, now(), m.clock_running(sub) && (online() || mode == Mode::Demo));
-        p.mono(seconds ? clock_text(*seconds) : U"--:--").draw(p.font_size(20), Vec2{x + 24, y + 53}, seconds && *seconds < 30 ? red : text);
+        p.draw(p.mono, seconds ? clock_text(*seconds) : U"--:--", p.font_size(20), Vec2{x + 24, y + 53}, seconds && *seconds < 30 ? red : text);
         auto normal_rating = model.player_rating(name);
         auto random_rating = model.player_rating(name, true);
         auto& current_rating = m.type.find_first_of("rR") == std::string::npos ? normal_rating : random_rating;
@@ -137,8 +137,8 @@ inline void Application::draw_board(Match& m, int sub, RectF region) {
     }
     for (int i = 0; i < 8; ++i) {
         int coord = flip_board ? 7 - i : i;
-        p.font(String(1, char32(U'A' + coord))).drawAt(p.font_size(11), {board.x + (i + 0.5) * cell, board.y - 12}, muted);
-        p.font(Format(coord + 1)).drawAt(p.font_size(11), {board.x - 21, board.y + (i + 0.5) * cell}, muted);
+        p.draw_at(p.font, String(1, char32(U'A' + coord)), p.font_size(11), {board.x + (i + 0.5) * cell, board.y - 12}, muted);
+        p.draw_at(p.font, Format(coord + 1), p.font_size(11), {board.x - 21, board.y + (i + 0.5) * cell}, muted);
     }
     for (int i = 0; i < 64; ++i) {
         const int display = flip_board ? 63 - i : i;
@@ -163,7 +163,7 @@ inline void Application::draw_board(Match& m, int sub, RectF region) {
             if (square.leftClicked()) { active_board = sub; play_cell(m, sub, i); }
         }
     }
-    if (!g.active) p.font(ui::tr(U"盤面受信待ち")).drawAt(p.font_size(18), board.center(), text);
+    if (!g.active) p.draw_at(p.font, ui::tr(U"盤面受信待ち"), p.font_size(18), board.center(), text);
     double bottom = region.bottomY() - 28;
     Circle{region.x + 26, bottom + 12, 6}.draw(ColorF{0.025}).drawFrame(1, muted);
     p.label(Format(disc_count(position, BLACK)), 15, region.x + 39, bottom, text);
@@ -217,16 +217,16 @@ inline void Application::draw_graph(Match& m, RectF region) {
     for (int j = -2; j <= 2; ++j) {
         double y = y_for(range * j / 2);
         Line{plot.x, y, plot.rightX(), y}.draw(j == 0 ? 1.2 : 1.0, j == 0 ? line : ColorF{line, 0.5});
-        p.mono((j > 0 ? U"+" : U"") + ToString(range * j / 2, 0)).draw(p.font_size(10), Vec2{region.x + 10, y - 7}, j > 0 ? mint : j < 0 ? blue : muted);
+        p.draw(p.mono, (j > 0 ? U"+" : U"") + ToString(range * j / 2, 0), p.font_size(10), Vec2{region.x + 10, y - 7}, j > 0 ? mint : j < 0 ? blue : muted);
     }
     const int tick_step = limit <= 30 ? 5 : 10;
     for (int count = 0; count < limit; count += tick_step) {
         if (count > 0 && limit - count < tick_step / 2) continue;
         double x = x_for(count); Line{x, plot.y, x, plot.bottomY()}.draw(1, ColorF{line, 0.4});
-        p.font(Format(m.empty_squares(count, sub))).drawAt(p.font_size(10), {x, plot.bottomY() + 15}, muted);
+        p.draw_at(p.font, Format(m.empty_squares(count, sub)), p.font_size(10), {x, plot.bottomY() + 15}, muted);
     }
     Line{plot.rightX(), plot.y, plot.rightX(), plot.bottomY()}.draw(1, ColorF{line, 0.6});
-    p.font(U"0").drawAt(p.font_size(10), {plot.rightX(), plot.bottomY() + 15}, text);
+    p.draw_at(p.font, U"0", p.font_size(10), {plot.rightX(), plot.bottomY() + 15}, text);
     auto series_points = [&](const EvalSeries& values, double sign) {
         LineString points;
         for (const auto& [ply, value] : values) points.push_back({x_for(ply), y_for(value * sign)});
@@ -246,7 +246,7 @@ inline void Application::draw_graph(Match& m, RectF region) {
     const double bar_x = x_for(cursor() >= 0 ? graph_cursor(m, sub) : m.max_placements(sub));
     Line{bar_x, plot.y, bar_x, plot.bottomY()}.draw(cursor() >= 0 ? 2 : 1, cursor() >= 0 ? text : ColorF{mint, 0.65});
     draw_eval_curves(series_points(a, 1), series_points(b, -1), false);
-    if (a.empty() && b.empty()) p.font(ui::tr(U"評価値未受信")).drawAt(p.font_size(14), plot.center(), muted);
+    if (a.empty() && b.empty()) p.draw_at(p.font, ui::tr(U"評価値未受信"), p.font_size(14), plot.center(), muted);
     if (show_hint) {
         String hint = ui::tr(U"空き ") + Format(m.empty_squares(hover_count, sub));
         auto value_at = [&](const auto& values, double sign) { for (auto it = values.rbegin(); it != values.rend(); ++it) if (it->first <= hover_count) return signed_value(it->second * sign); return String{U"—"}; };
@@ -260,7 +260,7 @@ inline void Application::draw_arena() {
     auto* m = selected();
     if (!m) {
         p.card({332, 143, 1240, 810}); p.logo({952, 365}, 1.8);
-        p.bold(ui::tr(U"対局未選択")).drawAt(p.font_size(24), {952, 456}, text);
+        p.draw_at(p.bold, ui::tr(U"対局未選択"), p.font_size(24), {952, 456}, text);
         if (p.button({763, 580, 180, 44}, ui::tr(U"ロビーを開く"), true)) page = 1;
         if (p.button({961, 580, 180, 44}, ui::tr(U"棋譜を開く"))) open_record();
         return;
@@ -285,11 +285,11 @@ inline void Application::draw_arena() {
         if (winner) p.label(*winner < 0 ? ui::tr(U"引き分け") : *winner == i ? ui::tr(U"勝者") : ui::tr(U"敗者"), 13, x + 13, 209, *winner == i ? mint : *winner < 0 ? blue : muted, true);
         else if (m->finished) p.label(ui::tr(U"結果なし"), 12, x + 13, 209, muted);
     }
-    p.bold(Format(shown_discs(*m, 0))).drawAt(p.font_size(29), {729, 197}, mint);
-    p.bold(Format(shown_discs(*m, 1))).drawAt(p.font_size(29), {850, 197}, blue);
-    p.font(ui::tr(U"合計")).drawAt(p.font_size(9), {790, 193}, muted);
-    if (auto score = m->result_sum()) p.font(ui::tr(U"石差 ") + signed_value(*score)).drawAt(p.font_size(10), {790, 212}, orange);
-    else p.font(m->games() == 2 ? ui::tr(U"2局の石数") : ui::tr(U"石数")).drawAt(p.font_size(9), {790, 211}, muted);
+    p.draw_at(p.bold, Format(shown_discs(*m, 0)), p.font_size(29), {729, 197}, mint);
+    p.draw_at(p.bold, Format(shown_discs(*m, 1)), p.font_size(29), {850, 197}, blue);
+    p.draw_at(p.font, ui::tr(U"合計"), p.font_size(9), {790, 193}, muted);
+    if (auto score = m->result_sum()) p.draw_at(p.font, ui::tr(U"石差 ") + signed_value(*score), p.font_size(10), {790, 212}, orange);
+    else p.draw_at(p.font, m->games() == 2 ? ui::tr(U"2局の石数") : ui::tr(U"石数"), p.font_size(9), {790, 211}, muted);
     if (m->games() == 2) { draw_board(*m, 0, {332, 250, 462, 482}); draw_board(*m, 1, {812, 250, 462, 482}); }
     else draw_board(*m, 0, {332, 250, 942, 482});
     draw_graph(*m, {332, 752, 942, 208});
@@ -326,7 +326,7 @@ inline void Application::draw_lobby() {
             }
             if (may_match() && p.button({1416, y + 10, 121, 36}, ui::tr(U"断る"), false, may_accept && r.to != "*")) send("t /os decline " + r.id);
         }
-        if (requests.empty()) p.font(ui::tr(U"対局募集なし")).drawAt(p.font_size(19), {951, 558}, muted);
+        if (requests.empty()) p.draw_at(p.font, ui::tr(U"対局募集なし"), p.font_size(19), {951, 558}, muted);
     } else {
         p.label(U"ID", 12, 355, 289, muted); p.label(ui::tr(U"プレイヤー"), 12, 442, 289, muted);
         p.label(ui::tr(U"タイプ"), 12, 866, 289, muted); p.label(ui::tr(U"モード"), 12, 1018, 289, muted); p.label(ui::tr(U"状態"), 12, 1172, 289, muted);
@@ -352,7 +352,7 @@ inline void Application::draw_lobby() {
                 if (m.watching) { choose_match(m.id); page = 0; } else watch(m.id);
             }
         }
-        if (ids.empty()) p.font(ui::tr(U"対局なし")).drawAt(p.font_size(19), {951, 558}, muted);
+        if (ids.empty()) p.draw_at(p.font, ui::tr(U"対局なし"), p.font_size(19), {951, 558}, muted);
     }
 }
 
@@ -375,8 +375,8 @@ inline void Application::draw_users() {
         const auto& u = users[i]; double y = 283 + (i - list_offset) * row_height;
         const double center = y + 22;
         p.clipped(str(u.name), name_size, {354, center - name_size * 0.72, 168, 36});
-        p.mono(u.rating ? ToString(*u.rating, 1) : U"—").draw(name_size, Arg::leftCenter = Vec2{532, center}, text);
-        p.mono(u.random_rating ? ToString(*u.random_rating, 1) : U"—").draw(name_size, Arg::leftCenter = Vec2{651, center}, text);
+        p.draw(p.mono, u.rating ? ToString(*u.rating, 1) : U"—", name_size, Arg::leftCenter = Vec2{532, center}, text);
+        p.draw(p.mono, u.random_rating ? ToString(*u.random_rating, 1) : U"—", name_size, Arg::leftCenter = Vec2{651, center}, text);
         p.clipped(u.state == "+" ? ui::tr(U"対局募集中") : u.state == "x" ? ui::tr(U"離席") : ui::tr(U"受付停止"),
             action_size, {789, center - action_size * 0.72, 116, 36}, u.state == "+" ? mint : heading);
         if (p.button({904, y + 3, 100, 38}, ui::tr(U"チャット"), false, true, mint, action_size)) open_chat(u.name);
@@ -386,7 +386,7 @@ inline void Application::draw_users() {
         if (may_match() && p.button({1389, y + 3, 156, 38}, ui::tr(U"対局を申し込む"), true, u.name != model.username && u.state != "x", mint, action_size)) challenge(str(u.name));
         Line{354, y + row_height - 1, 1547, y + row_height - 1}.draw(1, line);
     }
-    if (users.empty()) p.font(ui::tr(U"プレイヤーなし")).drawAt(p.font_size(19), {951, 557}, muted);
+    if (users.empty()) p.draw_at(p.font, ui::tr(U"プレイヤーなし"), p.font_size(19), {951, 557}, muted);
 }
 
 inline void Application::draw_settings() {
@@ -412,7 +412,7 @@ inline void Application::draw_settings() {
     if (p.toggle({985, 518, 561, 44}, ui::tr(U"石を置く音"), sound)) save_settings();
     if (p.toggle({985, 572, 561, 44}, ui::tr(U"チャット受信時に音を鳴らす"), audio.chat_enabled)) save_settings();
     p.label(ui::tr(U"音量"), 18, 985, 628, text, true);
-    p.mono(Format(audio.volume) + U"%").draw(p.font_size(18), Arg::topRight = Vec2{1546, 628}, text);
+    p.draw(p.mono, Format(audio.volume) + U"%", p.font_size(18), Arg::topRight = Vec2{1546, 628}, text);
     if (p.slider("audio-volume", {985, 658, 561, 34}, audio.volume)) save_settings();
     if (p.button({985, 708, 280, 36}, ui::tr(U"通知音を試す"))) chat_sound.playOneShot(audio.gain());
     if (p.button({360, 778, 544, 52}, ui::tr(U"GGSアカウント設定"), true, may_match(), mint, 19)) open_server_settings();
@@ -446,7 +446,7 @@ inline void Application::draw_connection_form(bool startup) {
     if (p.button({1065, 658, 146, 38}, ui::tr(U"削除"), false, accounts.writable() && accounts.find(selected_account), red)) delete_account();
     if (startup) {
         if (connection) {
-            p.font(connection_status(connection->status())).draw(p.font_size(13), RectF{706, 719, 505, 40}, orange);
+            p.draw(p.font, connection_status(connection->status()), p.font_size(13), RectF{706, 719, 505, 40}, orange);
             if (p.button({706, 762, 150, 32}, ui::tr(U"接続を中止"))) cancel_connection();
         }
         if (p.button({706, 813, 150, 47}, ui::tr(U"棋譜を開く"))) open_record();
@@ -528,8 +528,9 @@ inline void Application::draw() {
     if (Scene::Time() < toast_until) {
         double width = Min(1200.0, p.font(toast).region(p.font_size(16)).w + 42);
         RectF{762 - width / 2, 923, width, 40}.draw(background).drawFrame(1, mint);
-        p.font(toast).drawAt(p.font_size(16), {762, 942}, ui::text);
+        p.draw_at(p.font, toast, p.font_size(16), {762, 942}, ui::text);
     }
+    if (p.selection.finish(p.focus)) notify(ui::tr(U"コピーしました"));
     if (modal.empty() && p.focus.empty() && page == 0) {
         if (auto* m = selected()) {
             if (KeyLeft.down()) step_replay(-1);
@@ -570,8 +571,8 @@ inline void Application::draw_inspector(Match& m) {
             const auto& move = g.moves[k]; RectF cell{1350.0 + col * 103, y, 94, 26};
             if (cursor_for(active_board) == move.ply) Line{cell.x, cell.bottomY(), cell.rightX(), cell.bottomY()}.draw(2, mint);
             p.label(str(coordinate(move.pass ? -1 : move.cell)), 15, cell.x + 4, y + 3, cursor_for(active_board) == move.ply ? mint : text, true);
-            if (move.has_eval) p.mono(signed_value(move.eval)).draw(p.font_size(10), Vec2{cell.x + 42, y + 7}, muted);
-            if (!p.blocked && cell.leftClicked()) seek(move.ply);
+            if (move.has_eval) p.draw(p.mono, signed_value(move.eval), p.font_size(10), Vec2{cell.x + 42, y + 7}, muted);
+            if (!p.blocked && p.clicked(cell)) seek(move.ply);
         }
     }
     Line{1314, 486, 1553, 486}.draw(1, line);
@@ -601,7 +602,7 @@ inline void Application::draw_inspector(Match& m) {
     chat_offset = chat_max - chat_top;
     int end = Max(0, int(chat.size()) - chat_offset), begin = Max(0, end - 4);
     for (int i = begin; i < end; ++i) {
-        p.font(str(chat[i])).draw(p.font_size(12), RectF{1315, double(chat_y), 229, 43}, i == begin ? mint : muted); chat_y += 43;
+        p.draw(p.font, str(chat[i]), p.font_size(12), RectF{1315, double(chat_y), 229, 43}, i == begin ? mint : muted); chat_y += 43;
     }
     p.label(ui::tr(U"宛先: /os（対局）・whisper・ユーザー名"), 10, 1314, 870, muted);
     p.input("chat-target", chat_target, {1313, 894, 88, 43}, ui::tr(U"宛先"));

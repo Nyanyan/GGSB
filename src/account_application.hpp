@@ -40,11 +40,11 @@ inline void Application::draw_account_picker(RectF region) {
         p.clipped(str(a.username), 13, {row.x + 13, row.y + 31, row.w - 26, 20}, text);
         p.clipped(str(a.host) + U":" + Format(a.port), 10, {row.x + 13, row.y + 51, row.w - 26, 15}, muted);
         if (!p.blocked && row.mouseOver()) Cursor::RequestStyle(CursorStyle::Hand);
-        if (!p.blocked && p.dragging_list.empty() && row.leftClicked()) select_account(a.id);
+        if (!p.blocked && p.dragging_list.empty() && p.clicked(row)) select_account(a.id);
     }
-    if (!count) p.font(account_error.empty() ? ui::tr(U"保存済みアカウントなし") : tr(str(account_error))).draw(p.font_size(14), RectF{list.x + 8, list.y + 22, list.w - 16, 150}, account_error.empty() ? muted : orange);
+    if (!count) p.draw(p.font, account_error.empty() ? ui::tr(U"保存済みアカウントなし") : tr(str(account_error)), p.font_size(14), RectF{list.x + 8, list.y + 22, list.w - 16, 150}, account_error.empty() ? muted : orange);
     p.label(Format(count) + ui::tr(U"件"), 10, list.x, list.bottomY() + 8, muted);
-    p.font(ui::tr(U"Windowsユーザーごとに暗号化してローカル保存します。")).draw(p.font_size(12), RectF{list.x, list.bottomY() + 54, list.w, 65}, muted);
+    p.draw(p.font, ui::tr(U"Windowsユーザーごとに暗号化してローカル保存します。"), p.font_size(12), RectF{list.x, list.bottomY() + 54, list.w, 65}, muted);
 }
 inline void Application::seed_account_preview() {
     accounts = AccountVault{std::filesystem::path(L"records/gui_smoke/accounts-preview.dat")};

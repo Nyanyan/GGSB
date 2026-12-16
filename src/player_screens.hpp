@@ -26,7 +26,7 @@ inline void Application::draw_player_info() {
         : info.status == Status::Disconnected ? ui::tr(U"GGSに接続すると利用できます")
         : info.status == Status::Timeout ? ui::tr(U"応答がありません。更新を押して再試行してください。")
         : ui::tr(U"対局成績を読み取れませんでした");
-    p.font(message).drawAt(22, {953, 512}, info.status == Status::Loading ? muted : orange);
+    p.draw_at(p.font, message, 22, {953, 512}, info.status == Status::Loading ? muted : orange);
 }
 
 inline void Application::draw_player_profile() {
@@ -41,12 +41,12 @@ inline void Application::draw_player_profile() {
         if (!model.guest(info.player))
             for (const auto& row : info.results) if (row.type == (i ? "8r" : "8")) rating = row.rating;
         p.label(i == 0 ? ui::tr(U"通常 (8)") : ui::tr(U"ランダム (8r)"), 19, 362, y, text);
-        p.mono(rating ? ToString(*rating, 1) : U"—").draw(36, Vec2{362, y + 32}, i == 0 ? mint : blue);
+        p.draw(p.mono, rating ? ToString(*rating, 1) : U"—", 36, Vec2{362, y + 32}, i == 0 ? mint : blue);
     }
     Line{362, 465, 684, 465}.draw(1, line);
     auto summary = [&](double y, const String& title, const String& value, ColorF color = text) {
         p.label(title, 18, 362, y, text.lerp(muted, 0.35));
-        p.bold(value).draw(19, Arg::topRight = Vec2{684, y}, color);
+        p.draw(p.bold, value, 19, Arg::topRight = Vec2{684, y}, color);
     };
     const String state = !user || user->state.empty() ? U"—" : user->state == "+" ? ui::tr(U"対局募集中")
         : user->state == "x" ? ui::tr(U"離席") : ui::tr(U"受付停止");
@@ -76,17 +76,18 @@ inline void Application::draw_player_profile() {
         player_info_offset = 0;
     }
     Line{766, 288, 1544, 288}.draw(1, line);
-    struct Row { String title, value; double indent; ColorF color; FormulaRow formula{}; };
+    struct Row { String title, value; double indent; ColorF color; FormulaRow formula{}; int group = 0; String full{}; };
     std::vector<Row> lines;
     auto add = [&](const String& title, const String& value, ColorF color = text, double indent = 0) {
         const double left = title.empty() ? indent : 226;
         const auto widths = p.font(value).getXAdvances(20);
-        lines.push_back({title, {}, left, color});
+        const int group = p.selection.group();
+        lines.push_back({title, {}, left, color, {}, group, value});
         double width = 0;
         for (size_t i = 0; i < value.size(); ++i) {
             const double advance = i < widths.size() ? widths[i] : 20;
             if (width + advance > 772 - left || value[i] == U'\n') {
-                lines.push_back({{}, {}, left, color});
+                lines.push_back({{}, {}, left, color, {}, group, value});
                 width = 0;
             }
             if (value[i] != U'\n') { lines.back().value += value[i]; width += advance; }
@@ -123,8 +124,9 @@ inline void Application::draw_player_profile() {
             if (show_formula_source) {
                 add(title, raw.empty() ? ui::tr(U"空") : String{}, accent);
                 if (!raw.empty()) {
+                    const int group = p.selection.group();
                     for (auto& row : formula_rows(p, raw, info.player, 755))
-                        lines.push_back({{}, {}, 12, accent, std::move(row)});
+                        lines.push_back({{}, {}, 12, accent, std::move(row), group, str(raw)});
                 }
                 return;
             }
@@ -177,8 +179,10 @@ inline void Application::draw_player_profile() {
         const double y = 299 + (i - player_info_offset) * 34;
         const auto& row = lines[i];
         p.label(row.title, 18, 766, y + 1, text.lerp(muted, 0.35), true);
-        if (row.formula.empty()) p.label(row.value, 20, 766 + row.indent, y, row.color);
-        else tip.row(p, row.formula, {766 + row.indent, y + 3}, row.color, Cursor::PosF());
+        if (row.formula.empty()) {
+            const auto box = p.font(row.value).draw(20, Vec2{766 + row.indent, y}, row.color);
+            if (!p.blocked) p.selection.add(p.font, row.value, 20, box, row.full, row.group);
+        } else tip.row(p, row.formula, {766 + row.indent, y + 3}, row.color, Cursor::PosF(), row.group, row.full);
     }
     tip.draw(p);
 }
@@ -196,7 +200,7 @@ inline void Application::draw_player_stats() {
     p.label(ui::tr(U"全タイプ合計"), 23, 362, 231, text, true);
     auto metric = [&](double x, const String& title, const String& value, ColorF color) {
         p.label(title, 20, x, 280, text);
-        p.mono(value).draw(38, Vec2{x, 313}, color);
+        p.draw(p.mono, value, 38, Vec2{x, 313}, color);
     };
     metric(362, ui::tr(U"対局数"), Format(games), text);
     metric(602, ui::tr(U"勝ち"), Format(wins), mint);
@@ -212,12 +216,12 @@ inline void Application::draw_player_stats() {
     }
     p.card({332, 455, 1242, 505});
     p.label(ui::tr(U"タイプ別成績"), 23, 362, 475, text, true);
-    p.font(ui::tr(U"勝率 / 引き分け = 0.5勝")).draw(18, Arg::topRight = Vec2{1544, 479}, text.lerp(muted, 0.4));
+    p.draw(p.font, ui::tr(U"勝率 / 引き分け = 0.5勝"), 18, Arg::topRight = Vec2{1544, 479}, text.lerp(muted, 0.4));
     const String headers[] = {ui::tr(U"タイプ"), ui::tr(U"レーティング"), ui::tr(U"標準偏差"), ui::tr(U"対局数"),
         ui::tr(U"勝ち"), ui::tr(U"引き分け"), ui::tr(U"負け"), ui::tr(U"勝率"), ui::tr(U"平均スコア"), ui::tr(U"最終対局から")};
     constexpr double x[] = {362, 658, 758, 861, 948, 1035, 1122, 1228, 1360, 1544};
     p.label(headers[0], 18, x[0], 543, text.lerp(muted, 0.35), true);
-    for (int col = 1; col < 10; ++col) p.bold(headers[col]).draw(18, Arg::topRight = Vec2{x[col], 543}, text.lerp(muted, 0.35));
+    for (int col = 1; col < 10; ++col) p.draw(p.bold, headers[col], 18, Arg::topRight = Vec2{x[col], 543}, text.lerp(muted, 0.35));
     Line{362, 586, 1544, 586}.draw(1, line);
     constexpr int visible = 5;
     if (int(rows.size()) > visible)
@@ -232,9 +236,9 @@ inline void Application::draw_player_stats() {
             Format(r.draws), Format(r.losses), rate(r.wins, r.draws, r.games()), r.games() ? signed_value(r.average) : U"—",
             r.inactive.empty() ? U"—" : str(r.inactive)};
         for (int col = 1; col < 10; ++col)
-            p.mono(cells[col - 1]).draw(22, Arg::topRight = Vec2{x[col], y}, col == 4 ? mint : col == 5 ? blue : col == 6 ? orange : text);
+            p.draw(p.mono, cells[col - 1], 22, Arg::topRight = Vec2{x[col], y}, col == 4 ? mint : col == 5 ? blue : col == 6 ? orange : text);
         Line{362, y + 47, 1544, y + 47}.draw(1, line);
     }
-    if (rows.empty()) p.font(ui::tr(U"対局なし")).drawAt(22, {953, 715}, muted);
+    if (rows.empty()) p.draw_at(p.font, ui::tr(U"対局なし"), 22, {953, 715}, muted);
 }
 }

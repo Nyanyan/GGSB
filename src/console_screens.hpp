@@ -37,6 +37,14 @@ inline void Application::draw_text_output(ConsoleBuffer& view, RectF output, con
     if (!p.blocked) {
         if (output.mouseOver()) {
             Cursor::RequestStyle(CursorStyle::IBeam);
+            const int row = view.top + int((mouse.y - output.y) / row_height);
+            if (MouseR.up() && row >= 0 && row < int(view.lines.size()) && !view.lines[row].empty()) {
+                view.anchor = {row, 0};
+                view.caret = {row, int(view.lines[row].size())};
+                p.focus = focus_id;
+                Clipboard::SetText(String{view.lines[row]});
+                notify(ui::tr(U"コピーしました"));
+            }
             view.wheel(KeyShift.pressed() ? 0 : Mouse::Wheel(), Mouse::WheelH() + (KeyShift.pressed() ? Mouse::Wheel() : 0), KeyControl.pressed());
             if (MouseL.down()) {
                 p.focus = focus_id; p.hit_field = true;
@@ -96,13 +104,13 @@ inline void Application::draw_text_output(ConsoleBuffer& view, RectF output, con
             cell += advance; if (cell > view.left + view.columns) break;
         }
     }
-    if (view.lines.empty()) p.mono(ui::tr(U"メッセージなし")).draw(p.font_size(16), output.pos, muted);
+    if (view.lines.empty()) p.draw(p.mono, ui::tr(U"メッセージなし"), p.font_size(16), output.pos, muted);
     vertical.draw(background);
     Line{vertical.center().x, vertical.y, vertical.center().x, vertical.bottomY()}.draw(2, line);
     Line{horizontal.x, horizontal.center().y, horizontal.rightX(), horizontal.center().y}.draw(2, line);
     if (view.max_top()) { vthumb.y = vertical.y + (vertical.h - thumb_height) * view.top / view.max_top(); vthumb.draw(console_drag_vertical ? mint : muted); }
     if (view.max_left()) { horizontal.draw(background); hthumb.x = horizontal.x + (horizontal.w - thumb_width) * view.left / view.max_left(); hthumb.draw(console_drag_horizontal ? mint : muted); }
-    p.mono(Format(view.lines.empty() ? 0 : view.top + 1) + U"–" + Format(Min(int(view.lines.size()), view.top + view.rows)) + U" / " + Format(view.lines.size())).draw(p.font_size(11), Vec2{output.x + 1, output.bottomY() + 34}, muted);
+    p.draw(p.mono, Format(view.lines.empty() ? 0 : view.top + 1) + U"–" + Format(Min(int(view.lines.size()), view.top + view.rows)) + U" / " + Format(view.lines.size()), p.font_size(11), Vec2{output.x + 1, output.bottomY() + 34}, muted);
     p.label(view.follow_tail ? ui::tr(U"最新を表示") : ui::tr(U"履歴を表示"), 11, output.rightX() - 80, output.bottomY() + 34, view.follow_tail ? mint : muted);
 }
 
