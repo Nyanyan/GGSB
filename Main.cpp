@@ -108,6 +108,14 @@ void Main() {
     if (!verification_path.empty()) {
         String result;
         bool success = ggsb::verify_theme_workflow(app, result) && ggsb::verify_text_size_workflow(app, result) && app.verify_offline_workflow(result);
+        if (success) {
+            const auto rows = ggsb::ui::formula_rows(app.p, "discs<14 | discs>20", "alice", 750);
+            ggsb::ui::FormulaTip tip;
+            tip.row(app.p, rows.front(), {0, 0}, ggsb::ui::orange, {5, 10});
+            if (!tip.message.contains(U"14")) { result = U"FAIL: decline hover lower limit"; success = false; }
+            tip.row(app.p, rows.front(), {0, 0}, ggsb::ui::orange, {155, 10});
+            if (!tip.message.contains(U"20")) { result = U"FAIL: decline hover upper limit"; success = false; }
+        }
         if (success) result += U", dark/light theme switching, restart persistence, invalid setting fallback and text/button contrast, small text enlargement/persistence/draft and selection preservation, unchanged body/input/headings";
         TextWriter writer{verification_path, TextEncoding::UTF8_NO_BOM}; writer.writeln(result);
         if (!success) return;

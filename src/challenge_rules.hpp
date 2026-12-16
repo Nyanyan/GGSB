@@ -45,6 +45,13 @@ struct Expression {
     }
 };
 
+inline const std::map<std::string, std::string> variables{
+        {"size", "盤のサイズ"}, {"discs", "開始時の石数"}, {"stored", "申込者との中断局数"},
+        {"mt1", "本人の持ち時間（秒）"}, {"mt2", "本人の加算時間（秒）"}, {"mt3", "本人の延長時間（秒）"},
+        {"ot1", "申込者の持ち時間（秒）"}, {"ot2", "申込者の加算時間（秒）"}, {"ot3", "申込者の延長時間（秒）"},
+        {"mr", "本人のレート"}, {"or", "申込者のレート"}
+};
+
 inline RuleLine describe_term(const std::string& term, int depth) {
     static const std::map<std::string, std::string> names{
         {"saved", "中断局の再開"}, {"!saved", "新規対局（中断局の再開を除く）"},
@@ -63,12 +70,6 @@ inline RuleLine describe_term(const std::string& term, int depth) {
     if (auto it = names.find(term); it != names.end()) return {depth, it->second};
     static const std::regex delta(R"(^md\(\+?1(?:\.0+)?\)<=0(?:\.0+)?$)");
     if (std::regex_match(term, delta)) return {depth, "本人が1石差で勝ってもレートが上がらない"};
-    static const std::map<std::string, std::string> variables{
-        {"size", "盤のサイズ"}, {"discs", "開始時の石数"}, {"stored", "申込者との中断局数"},
-        {"mt1", "本人の持ち時間（秒）"}, {"mt2", "本人の加算時間（秒）"}, {"mt3", "本人の延長時間（秒）"},
-        {"ot1", "申込者の持ち時間（秒）"}, {"ot2", "申込者の加算時間（秒）"}, {"ot3", "申込者の延長時間（秒）"},
-        {"mr", "本人のレート"}, {"or", "申込者のレート"}
-    };
     static const std::map<std::string, std::string> comparisons{
         {"<", "{x}が{n}未満"}, {">", "{x}が{n}を超える"}, {"<=", "{x}が{n}以下"},
         {">=", "{x}が{n}以上"}, {"==", "{x}が{n}と等しい"}, {"!=", "{x}が{n}と異なる"}
@@ -80,6 +81,63 @@ inline RuleLine describe_term(const std::string& term, int depth) {
         if (it != variables.end()) return {depth, it->second, parts[3].str(), comparisons.at(parts[2].str())};
     }
     return {depth, "条件式のまま表示", term};
+}
+
+// Preserve spelling, whitespace and separate bounds for every occurrence.
+// The prose summary can combine conditions, so it cannot be used for hit testing.
+struct Span { std::string source; RuleLine help; };
+inline std::vector<Span> spans(const std::string& formula) {
+    static const std::map<std::string, std::string> syntax{
+        {"&", "かつ（両方の条件を満たす）"}, {"|", "または（少なくとも一方を満たす）"},
+        {"(", "括弧の中を先に判定"}, {")", "括弧の中を先に判定"}, {"!", "条件を反転"},
+        {"==", "等しい"}, {"!=", "異なる"}, {"<", "未満"}, {">", "より大きい"}, {"<=", "以下"}, {">=", "以上"},
+        {"md", "指定した石差での本人のレート変化"}, {"od", "指定した石差での申込者のレート変化"},
+        {"rnd", "乱数"}, {"playing", "現在の対局数"}, {"mc", "本人の色"}, {"oc", "申込者の色"},
+        {"B", "黒番"}, {"W", "白番"}, {"?", "色の指定なし"},
+        {"mm1", "本人の初期持ち時間の手数"}, {"mm2", "本人の加算間隔（手数）"}, {"mm3", "本人の延長間隔（手数）"},
+        {"om1", "申込者の初期持ち時間の手数"}, {"om2", "申込者の加算間隔（手数）"}, {"om3", "申込者の延長間隔（手数）"},
+        {"ml1", "本人が持ち時間切れで負け"}, {"ol1", "申込者が持ち時間切れで負け"},
+        {"ma2", "本人の加算時間を繰り越す"}, {"oa2", "申込者の加算時間を繰り越す"},
+        {"ma3", "本人の延長時間を繰り越す"}, {"oa3", "申込者の延長時間を繰り越す"},
+        {"+", "加算・正の符号"}, {"-", "減算・負の符号"}, {"*", "乗算"}, {"/", "除算"}
+    };
+    static const std::regex tokens(R"(\s+|[a-zA-Z][a-zA-Z0-9]*|[0-9.]+|!=|==|<=|>=|.)");
+    std::vector<Span> out;
+    auto append = [&](const std::string& raw) {
+        if (raw.empty()) return;
+        std::string compact = raw;
+        std::erase_if(compact, [](unsigned char c) { return std::isspace(c); });
+        const auto whole = describe_term(compact, 0);
+        if (!compact.empty() && whole.label != "条件式のまま表示") {
+            out.push_back({raw, whole});
+            return;
+        }
+        for (std::sregex_iterator it(raw.begin(), raw.end(), tokens), end; it != end; ++it) {
+            const auto part = it->str();
+            auto hint = describe_term(part, 0);
+            if (auto found = syntax.find(part); found != syntax.end()) hint = {0, found->second};
+            else if (std::isspace((unsigned char)part.front())) hint = {0, ""};
+            else if (hint.label == "条件式のまま表示") {
+                if (auto var = variables.find(part); var != variables.end()) hint = {0, var->second};
+                else if (std::isdigit((unsigned char)part.front())) hint = {0, "数値", part};
+            }
+            out.push_back({part, std::move(hint)});
+        }
+    };
+    size_t start = 0;
+    for (size_t i = 0; i < formula.size(); ++i) {
+        const char c = formula[i];
+        if (c == '(' && i && std::isalpha((unsigned char)formula[i-1])) {
+            const auto end = formula.find(')', i);
+            if (end != std::string::npos) { i = end; continue; }
+        }
+        if (c != '&' && c != '|' && c != '(' && c != ')') continue;
+        append(formula.substr(start, i - start));
+        append(formula.substr(i, 1));
+        start = i + 1;
+    }
+    append(formula.substr(start));
+    return out;
 }
 
 inline void describe(const Expression& expr, int depth, std::vector<RuleLine>& lines) {

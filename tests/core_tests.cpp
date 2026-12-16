@@ -405,6 +405,19 @@ int main(int argc, char** argv) {
             CHECK(explain_formula("someNewFunction(1) | rated")[1].value == "someNewFunction(1)");
             CHECK(explain_formula("!(anti|komi)").front().value == "!(anti|komi)");
             CHECK(explain_formula("rated | (rand").front().value == "rated | (rand");
+            const std::string raw = "!saved & (size!=8 | discs<14 | discs>20 | mt1 != ot1 | md(+1.0) <= 0.0)";
+            std::string joined;
+            std::vector<RuleLine> hints;
+            for (const auto& span : rules::spans(raw)) {
+                joined += span.source;
+                if (!span.help.label.empty()) hints.push_back(span.help);
+            }
+            CHECK(joined == raw && hints.size() == 13);
+            CHECK(hints[0].label.starts_with("新規対局") && hints[1].label.starts_with("かつ"));
+            CHECK(hints[5].value == "14" && hints[7].value == "20");
+            CHECK(hints[9].label == "双方の持ち時間が異なる" && hints[11].label.find("1石差") != std::string::npos);
+            CHECK(rules::spans("mr+5.0>or").front().help.label == "本人のレート");
+            CHECK(rules::spans("").empty());
         }
         CHECK(!token_safe("a\nb")); CHECK(supported_type("s8r14")); CHECK(!supported_type("s10r14"));
         ggs::MessageFramer framer;

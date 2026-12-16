@@ -20,7 +20,7 @@ public:
     static constexpr int ChatPage = 8;
     static constexpr int PlayerInfoPage = 9;
     int player_info_offset = 0;
-    bool show_formula_source = false;
+    bool show_formula_source = true;
     static constexpr int PrivateChatVisible = 5;
     Mode mode = Mode::Offline;
     int page = ConnectionPage, lobby_tab = 0, list_offset = 0, move_offset = 0, active_board = 0, chat_offset = 0, graph_board = -1;
@@ -238,7 +238,7 @@ public:
         if (!request) return;
         page = PlayerInfoPage;
         player_info_offset = 0;
-        show_formula_source = false;
+        show_formula_source = true;
         p.focus.clear();
         auto& info = model.player_info;
         info.begin(name, game_stats, now());

@@ -1,5 +1,6 @@
 #pragma once
 #include "application.hpp"
+#include "formula_ui.hpp"
 
 namespace ggsb {
 inline void Application::draw_player_info() {
@@ -72,7 +73,7 @@ inline void Application::draw_player_profile() {
         player_info_offset = 0;
     }
     Line{766, 288, 1544, 288}.draw(1, line);
-    struct Row { String title, value; double indent; ColorF color; };
+    struct Row { String title, value; double indent; ColorF color; FormulaRow formula{}; };
     std::vector<Row> lines;
     auto add = [&](const String& title, const String& value, ColorF color = text, double indent = 0) {
         const double left = title.empty() ? indent : 226;
@@ -116,7 +117,14 @@ inline void Application::draw_player_profile() {
             const auto accent = decline ? orange : mint;
             if (explanation.empty()) { add(title, ui::tr(U"情報なし"), muted); return; }
             const auto& raw = info.service.at(key);
-            if (show_formula_source) { add(title, raw.empty() ? ui::tr(U"空の式") : str(raw)); return; }
+            if (show_formula_source) {
+                add(title, raw.empty() ? ui::tr(U"空の式") : String{}, accent);
+                if (!raw.empty()) {
+                    for (auto& row : formula_rows(p, raw, info.player, 755))
+                        lines.push_back({{}, {}, 12, accent, std::move(row)});
+                }
+                return;
+            }
             if (raw == "T") {
                 add(title, decline ? ui::tr(U"すべての申込を断る") : ui::tr(U"自動辞退に該当しない申込をすべて受ける"), accent);
                 return;
@@ -126,19 +134,14 @@ inline void Application::draw_player_profile() {
                 return;
             }
             for (const auto& part : explanation) {
-                String value = ui::tr(str(part.label)).replace(U"{player}", str(info.player));
-                if (!part.comparison.empty()) {
-                    auto number = str(part.value);
-                    if (part.label.ends_with("（秒）")) number += ui::tr(U"秒");
-                    value = ui::tr(str(part.comparison)).replace(U"{x}", value).replace(U"{n}", number);
-                } else if (value.contains(U"{n}")) value = value.replace(U"{n}", str(part.value));
-                else if (!part.value.empty()) value += U"  " + str(part.value);
+                const String value = rule_text(part, info.player);
                 if (!part.depth) add(title, value, accent);
                 else add({}, U"•  " + value, text, 20.0 * Min(part.depth, 12));
             }
         };
         rule(true);
         rule(false);
+        if (show_formula_source) add({}, ui::tr(U"式の各条件にマウスを合わせると意味を確認できます。"), muted);
         add({}, ui::tr(U"通常の申込は辞退を先に判定します。大会対局は対象外です。"), text.lerp(muted, 0.42));
     }
     add({}, {});
@@ -167,12 +170,15 @@ inline void Application::draw_player_profile() {
     if (int(lines.size()) > visible)
         p.scroll_list("profile", {736, 296, 810, 646}, {1555, 296, 9, 646}, int(lines.size()), visible, player_info_offset);
     else player_info_offset = 0;
+    FormulaTip tip;
     for (int i = player_info_offset; i < int(lines.size()) && i < player_info_offset + visible; ++i) {
         const double y = 299 + (i - player_info_offset) * 34;
         const auto& row = lines[i];
         p.label(row.title, 18, 766, y + 1, text.lerp(muted, 0.35), true);
-        p.label(row.value, 20, 766 + row.indent, y, row.color);
+        if (row.formula.empty()) p.label(row.value, 20, 766 + row.indent, y, row.color);
+        else tip.row(p, row.formula, {766 + row.indent, y + 3}, row.color, Cursor::PosF());
     }
+    tip.draw(p);
 }
 
 inline void Application::draw_player_stats() {
