@@ -6,6 +6,7 @@
 #include "accounts.hpp"
 #include "console.hpp"
 #include "sound_settings.hpp"
+#include "server_settings.hpp"
 
 namespace ggsb {
 using namespace s3d;
@@ -19,6 +20,21 @@ public:
     static constexpr int ConnectionPage = 7;
     static constexpr int ChatPage = 8;
     static constexpr int PlayerInfoPage = 9;
+    static constexpr int ServerSettingsPage = 10;
+    struct ServerEditor {
+        PlayerInfo info;
+        std::map<std::string, ui::Field> fields;
+        ServerUpdate pending;
+        enum State { Idle, Reading, Applying, Ready, Saved, Failed } state = Idle;
+        int tab = 0, back = 4, preview[2]{};
+        bool busy() const { return state == Reading || state == Applying; }
+        ServerUpdate changes() const {
+            ServerValues draft;
+            for (const auto& [key, field] : fields) draft[key] = field.value.toUTF8();
+            return server_update(info, draft);
+        }
+    } editor;
+    std::set<std::string> custom_notify;
     int player_info_offset = 0;
     bool show_formula_source = true;
     static constexpr int PrivateChatVisible = 5;
@@ -37,13 +53,12 @@ public:
     bool move_follow_tail = true;
     bool console_drag_vertical = false, console_drag_horizontal = false;
     double console_drag_offset = 0, console_autoscroll_due = 0;
-    bool match_settings_sent = false;
     std::map<std::string, int> pending_moves;
     std::map<std::string, int> cursors;
     std::map<std::string, int> graph_cursors;
     bool graph_dragging = false;
     bool playback = false, legal_hints = true, sound = true, animations = true, flip_board = false;
-    bool open_for_matches = true, rated = true, save_login = false;
+    bool save_login = false;
     uint64_t last_playback = 0;
     int epoch = 0;
     std::string connected_scope;
@@ -81,6 +96,8 @@ public:
         sound = settings.getOr<bool>(U"view.sound", true);
         audio.set_volume(settings.getOr<int>(U"audio.volume", 100));
         audio.chat_enabled = settings.getOr<bool>(U"audio.chat_enabled", false);
+        if (settings.hasSection(U"custom_notify")) for (const auto& entry : settings.getSection(U"custom_notify").keys)
+            if (SoundSettings::valid_key(entry.name.toUTF8())) custom_notify.insert(entry.name.toUTF8());
         if (settings.hasSection(U"chat_sound")) for (const auto& entry : settings.getSection(U"chat_sound").keys) {
             const auto key = entry.name.toUTF8();
             if (SoundSettings::valid_key(key)) if (auto enabled = ParseOpt<bool>(entry.value)) audio.chats[key] = *enabled;
@@ -154,6 +171,7 @@ public:
         settings.write(U"view", U"enlarge_small_text", p.enlarge_small_text);
         settings.write(U"audio", U"volume", audio.volume); settings.write(U"audio", U"chat_enabled", audio.chat_enabled);
         for (const auto& [key, enabled] : audio.chats) settings.write(U"chat_sound", ui::str(key), enabled);
+        for (const auto& key : custom_notify) settings.write(U"custom_notify", ui::str(key), true);
         if (!settings.save(U"settings.ini")) notify(ui::tr(U"設定を保存できませんでした"));
     }
     std::string sound_scope() const {
@@ -200,7 +218,7 @@ public:
     }
     void show_connection() { page = ConnectionPage; modal.clear(); p.focus = username.value.empty() ? "username" : "password"; }
     void cancel_connection() {
-        connection.reset(); mode = Mode::Offline; model = {}; epoch = 0; match_settings_sent = false;
+        connection.reset(); mode = Mode::Offline; model = {}; epoch = 0;
         reset_chat_views();
         pending_moves.clear(); cursors.clear(); graph_cursors.clear(); playback = false;
         show_connection(); toast.clear();
@@ -220,10 +238,11 @@ public:
         port.value = Format(port_number);
         connected_scope = host.value.lowercased().toUTF8() + ":" + std::to_string(port_number);
         closed_keys.clear(); last_history_refresh = 0; selected_session.clear();
-        cursors.clear(); graph_cursors.clear(); pending_moves.clear(); playback = false; epoch = 0; match_settings_sent = false; graph_board = -1; console_view = {}; save_settings();
+        cursors.clear(); graph_cursors.clear(); pending_moves.clear(); playback = false; epoch = 0; graph_board = -1; console_view = {}; save_settings();
         FileSystem::CreateDirectories(U"logs/");
         std::string path = (U"logs/ggsb_" + DateTime::Now().format(U"yyyyMMdd-HHmmss") + U".log").toUTF8();
         connection = std::make_unique<Connection>(host.value.toUTF8(), port_number, username.value.toUTF8(), password.value.toUTF8(), path);
+        connection->subscribe_all(!custom_notify.contains(SoundSettings::key(sound_scope(), model.username)));
         connection->start(); page = ConnectionPage; modal.clear(); p.focus.clear(); notify(ui::tr(U"接続を開始しました"));
     }
     void refresh_users() { send("t /os who 8 a"); send("t /os who 8r a"); }
@@ -248,7 +267,7 @@ public:
             if (!game_stats && !send(*player_info_command(name, true))) info.os_status = PlayerInfo::Status::Disconnected;
         }
     }
-    void reset_chat_views() { chat_views.clear(); chat_drafts.clear(); match_chat_drafts.clear(); command = {}; chat_tabs_offset = 0; chat_offset = 0; }
+    void reset_chat_views() { editor = {}; chat_views.clear(); chat_drafts.clear(); match_chat_drafts.clear(); command = {}; chat_tabs_offset = 0; chat_offset = 0; }
     void open_chat(const std::string& target) {
         if (!model.chats.open(target)) return;
         page = ChatPage; modal.clear(); p.focus = "conversation-input"; p.hit_field = true;
@@ -348,7 +367,8 @@ public:
             const auto messages = connection->poll();
             if (online() && connection->epoch() != epoch) {
                 if (!epoch) { page = 1; modal.clear(); p.focus.clear(); lobby_tab = 0; list_offset = 0; }
-                epoch = connection->epoch(); model.registered.reset(); match_settings_sent = false;
+                epoch = connection->epoch(); model.registered.reset(); editor = {};
+                if (page == ServerSettingsPage) page = 4;
                 last_history_refresh = 0; pending_moves.clear();
                 // Connection already requested fresh lobby snapshots and subscribed to match notifications.
                 for (const auto& id : model.watches) if (!model.ensure(id).finished) { send("t /os watch + " + id); model.ensure(id).watch_ms = now(); }
@@ -360,14 +380,11 @@ public:
                     if (found != pending_moves.end() && !board.moves.empty() && board.moves.back().ply > found->second) pending_moves.erase(found);
                 }
                 model.receive(message, now());
+                if (editor.busy()) editor.info.receive(message);
                 receive_records(message);
                 if (!unregistered_notice(message) && server_error(message)) { pending_moves.clear(); notify(ui::str(message.head)); }
             }
-            if (may_match() && !match_settings_sent) {
-                match_settings_sent = true;
-                send(std::string("t /os open ") + (open_for_matches ? "1" : "0"));
-                send(std::string("t /os rated ") + (rated ? "+" : "-"));
-            }
+            if (editor.busy()) tick_server_settings();
             tick_records();
             if (online()) for (const auto& id : model.watches) {
                 auto& m = model.ensure(id); bool need = false;
@@ -630,6 +647,11 @@ public:
     void draw_lobby();
     void draw_users();
     void draw_player_info();
+    void open_server_settings();
+    void read_server_settings(bool applying = false);
+    void apply_server_settings();
+    void tick_server_settings();
+    void draw_server_settings();
     void draw_player_profile();
     void draw_player_stats();
     void draw_console();

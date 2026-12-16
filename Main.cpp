@@ -13,7 +13,7 @@ void Main() {
             licenses.writeln(license.title); licenses.writeln(license.copyright); licenses.writeln(license.text); licenses.writeln(U"\n");
         }
     }
-    Window::SetTitle(U"GGSB v0.5 — Othello / Generic Game Server");
+    Window::SetTitle(U"GGSB v0.6 — Othello / Generic Game Server");
     Window::SetStyle(WindowStyle::Sizable);
     Window::Resize(1372, 900);
     Window::SetMinimumFrameBufferSize({1120, 700});
@@ -41,6 +41,8 @@ void Main() {
     bool expected_registered = false, expected_rejected = false, session_verified = false, chat_verified = false, lobby_verified = false;
     String session_screen;
     bool player_verified = false;
+    const auto settings_test = [&]() { return session_screen.starts_with(U"server-settings"); };
+    bool settings_submitted = false;
     auto player_screen = [&]() { return session_screen == U"profile" || session_screen == U"stats"; };
     auto chat_screen = [&]() { return session_screen == U"chat" || session_screen == U"global-chat" || session_screen == U"tourney-chat" || session_screen == U"service-chat"; };
     auto chat_destination = [&]() -> std::string { return session_screen == U"global-chat" ? ".chat" : session_screen == U"tourney-chat" ? ".tourney" : session_screen == U"service-chat" ? "/os" : "bob"; };
@@ -194,12 +196,14 @@ void Main() {
             }
             TextWriter result{session_result, TextEncoding::UTF8_NO_BOM};
             const bool chat_test = chat_screen();
-            if (success && player_screen()) result.writeln(U"PENDING: player details");
+            if (success && settings_test()) result.writeln(U"PENDING: account settings");
+            else if (success && player_screen()) result.writeln(U"PENDING: player details");
             else if (!success || session_screen != U"input-history") result.writeln(success ? chat_test ? U"PENDING: chat round trip" : session_screen == U"settings" ? U"PASS: login opens lobby, settings language switch and persistence after login" : U"PASS: login opens lobby, identity, match controls, quiet registration, normal/random ratings" : U"FAIL: login lobby / identity / match controls / registration toast");
             if (!success) return;
             session_verified = true;
             if (session_screen == U"players") app.page = 2;
             else if (session_screen == U"settings") app.page = 4;
+            else if (settings_test()) app.open_server_settings();
             else if (player_screen()) app.show_player_info("bob", session_screen == U"stats");
             else if (session_screen == U"requests") { app.page = 1; app.lobby_tab = 1; }
             else if (session_screen == U"challenge") app.challenge();
@@ -214,6 +218,31 @@ void Main() {
                 app.chat_drafts[app.model.chats.selected].value = ggsb::ui::str(chat_sent_text());
                 app.submit_conversation();
                 if (session_screen == U"service-chat") app.refresh();
+            }
+        }
+        if (session_verified && !player_verified && settings_test() && !app.editor.busy()) {
+            using Editor = ggsb::Application::ServerEditor;
+            auto& editor = app.editor;
+            const bool reject = session_screen == U"server-settings-error";
+            if (expected_registered && !settings_submitted && editor.state == Editor::Ready) {
+                editor.fields["decline"] = ggsb::ui::Field{reject ? U"unknown" : U"!saved & (size!=8 | anti | komi | !synchro | !rand | discs<14 | discs>20 | mt1<60 | mt1 != ot1 | mt2 != ot2 | mt3 != ot3)"};
+                if (!reject) {
+                    editor.fields["open"] = ggsb::ui::Field{U"3"};
+                    editor.fields["accept"] = ggsb::ui::Field{};
+                    editor.fields["rated"] = ggsb::ui::Field{U"-"};
+                    editor.fields["ggs.info"] = ggsb::ui::Field{U"8x8 and random openings"};
+                }
+                app.apply_server_settings();
+                settings_submitted = true;
+            } else {
+                const bool success = !expected_registered ? app.page == 1 && editor.state == Editor::Idle
+                    : editor.info.player == "alice" && app.page == ggsb::Application::ServerSettingsPage
+                        && (reject ? editor.state == Editor::Failed && editor.fields.at("decline").value == U"unknown"
+                            : editor.state == Editor::Saved && editor.changes().commands.empty());
+                TextWriter result{session_result, TextEncoding::UTF8_NO_BOM};
+                result.writeln(success ? U"PASS: account settings" : U"FAIL: account settings");
+                if (!success) return;
+                player_verified = true;
             }
         }
         if (session_verified && !player_verified && player_screen() && !app.model.player_info.loading()) {

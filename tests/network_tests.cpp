@@ -54,7 +54,7 @@ static void authenticate(SOCKET socket, bool registered = true) {
     check(read_line(socket) == "secret-example", "password");
     write_all(socket, "\r\nREADY\r\n");
     bool chat_joined = false, all_matches_subscribed = false;
-    for (int i = 0; i < 11; ++i) {
+    for (int i = 0; i < 9; ++i) {
         const auto command = read_line(socket); check(!command.empty(), "initial command");
         if (command == "chann + .chat .tourney") chat_joined = true;
         if (command == "t /os notify + *") all_matches_subscribed = true;

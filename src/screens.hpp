@@ -6,6 +6,7 @@
 #include "console_screens.hpp"
 #include "chat_screens.hpp"
 #include "player_screens.hpp"
+#include "server_settings_screen.hpp"
 
 namespace ggsb {
 inline void Application::draw_shell() {
@@ -19,7 +20,7 @@ inline void Application::draw_shell() {
     for (int n = 0; n < 7; ++n) {
         const int i = nav_pages[n];
         RectF row{12, 76 + n * 40.0, 204, 38};
-        const bool active = page == i || (page == PlayerInfoPage && i == 2);
+        const bool active = page == i || (page == PlayerInfoPage && i == 2) || (page == ServerSettingsPage && i == 4);
         if (active) RectF{12, row.y + 11, 3, 20}.draw(mint);
         p.label(nav[n], 16, 40, row.y + 7, active ? mint : text, active);
         if (!p.blocked && row.mouseOver()) Cursor::RequestStyle(CursorStyle::Hand);
@@ -74,7 +75,8 @@ inline void Application::draw_shell() {
     if (watched.empty()) p.label(ui::tr(U"なし"), 13, 24, 753, muted);
     // Header
     const String titles[] = {ui::tr(U"対局・観戦"), ui::tr(U"ロビー"), ui::tr(U"プレイヤー"), ui::tr(U"コンソール"), ui::tr(U"接続・設定"), ui::tr(U"複数対局"), ui::tr(U"記録・相手別成績")};
-    p.label(page == ChatPage ? ui::tr(U"チャット") : page == PlayerInfoPage ? ui::tr(U"プレイヤー詳細") : titles[page], 26, 256, 29, text, true);
+    p.label(page == ChatPage ? ui::tr(U"チャット") : page == PlayerInfoPage ? ui::tr(U"プレイヤー詳細")
+        : page == ServerSettingsPage ? ui::tr(U"GGSアカウント設定") : titles[page], 26, 256, 29, text, true);
     String status = mode == Mode::Demo ? ui::tr(U"OFFLINE DEMO") : mode == Mode::Record ? ui::tr(U"RECORD REVIEW") : online() ? ui::tr(U"CONNECTED") : connection ? ui::tr(U"CONNECTING") : ui::tr(U"未接続");
     p.font(status).draw(p.font_size(12), Arg::topRight = Vec2{1496, 39}, mode == Mode::Live && !online() ? orange : muted);
     Line{254, 83, 1499, 83}.draw(1, line);
@@ -413,11 +415,9 @@ inline void Application::draw_settings() {
     p.mono(Format(audio.volume) + U"%").draw(p.font_size(18), Arg::topRight = Vec2{1546, 628}, text);
     if (p.slider("audio-volume", {985, 658, 561, 34}, audio.volume)) save_settings();
     if (p.button({985, 708, 280, 36}, ui::tr(U"通知音を試す"))) chat_sound.playOneShot(audio.gain());
-    if (may_match()) {
-        if (p.toggle({985, 750, 561, 44}, ui::tr(U"対局申込を受け付ける"), open_for_matches)) send(std::string("t /os open ") + (open_for_matches ? "1" : "0"));
-        if (p.toggle({985, 804, 561, 44}, ui::tr(U"レーティング対局"), rated)) send(std::string("t /os rated ") + (rated ? "+" : "-"));
-    }
-    if (p.button({985, may_match() ? 878.0 : 750.0, 561, 44}, ui::tr(U"棋譜を開く"))) open_record();
+    if (p.button({360, 778, 544, 52}, ui::tr(U"GGSアカウント設定"), true, may_match(), mint, 19)) open_server_settings();
+    p.label(may_match() ? ui::tr(U"自動辞退・自動承諾、同時対局数、通知など") : ui::tr(U"登録アカウントでログインすると変更できます"), 16, 360, 848, muted);
+    if (p.button({985, 794, 561, 44}, ui::tr(U"棋譜を開く"))) open_record();
 
 }
 
@@ -487,7 +487,7 @@ inline void Application::draw_modal() {
         p.clipped(preview.empty() ? ui::tr(U"時計または開始石数を確認してください") : str(preview), 12, {510, 712, 580, 37}, preview.empty() ? red : muted);
         if (p.button({510, 811, 178, 48}, ui::tr(U"キャンセル"))) modal.clear();
         if (may_match() && p.button({706, 811, 384, 48}, ui::tr(U"対局を申し込む →"), true, !preview.empty())) {
-            send(std::string("t /os rated ") + (rated ? "+" : "-")); if (send(preview)) { modal.clear(); notify(ui::tr(U"対局を申し込みました")); }
+            if (send(preview)) { modal.clear(); notify(ui::tr(U"対局を申し込みました")); }
         }
         if (!online()) p.label(ui::tr(U"GGSに接続すると対局申込を送信できます。"), 13, 510, 761, orange);
     } else if (modal == "confirm") {
@@ -521,6 +521,7 @@ inline void Application::draw() {
         draw_shell();
         const Transformer2D compact{Mat3x2::Translate(-76, -30), TransformCursor::Yes};
         if (page == PlayerInfoPage) draw_player_info();
+        else if (page == ServerSettingsPage) draw_server_settings();
         else if (page == 0) draw_arena(); else if (page == 1) draw_lobby(); else if (page == 2) draw_users(); else if (page == 3) draw_console(); else if (page == 5) draw_mosaic(); else if (page == 6) draw_records(); else if (page == ChatPage) draw_chat(); else draw_settings();
     }
     draw_modal(); p.end();

@@ -105,6 +105,22 @@ def run(registered, screen, screenshot, rejected=False, language=None):
                     elif command == "t /os who 8r a":
                         rating = 2502.0 if service_seen else 2100.2
                         send(f"/os: who 2 change: win draw loss matches\n|alice - 2450.7@80.0\n|bob + {rating}@120.0\nREADY\n")
+                    elif command == "finger alice":
+                        info = next((c[5:] for c in commands if c.startswith("info ")), "Sample")
+                        send(f": finger\nlogin  : alice\npassw  : hidden\ninfo   : {info}\n"
+                             "bell   : -t -tc +tg -n -ng -nc -ni -nn\nverbose: +news -ack +help -faq\n"
+                             "vt100  : -\nhear   : +\ngroups(+) : users\nchanns(-) : .chat\nnotify(-) : bob\nignore(-) : \nREADY\n")
+                    elif command == "t /os dform unknown":
+                        send("/os: dform ERR invalid expression\nREADY\n")
+                    elif command == "t /os finger alice":
+                        decline = next((c[12:] for c in commands if c.startswith("t /os dform ") and "unknown" not in c), "F")
+                        accept = "" if "t /os aform" in commands else "T"
+                        limit = 3 if "t /os open 3" in commands else 1
+                        rated = "-" if "t /os rated -" in commands else "+"
+                        send(f"/os: finger alice\n|login  : alice\n|open   : {limit}\n|rated  : {rated}\n|trust  : +\n"
+                             "|bell   : -r -p +w -n -ns +nn -nt -ni -nr -nw -ta -to -tp\n|vt100  : -\n|hear   : +\n"
+                             "|stored (-) : 3\n|notify (+) : *\n|track  (-) : bob\n|ignore (-) : \n|request(+) :  : \n|watch  (+) : \n"
+                             f"|accept : {accept}\n|decline: {decline}\n|Type  Rating@StDev\nREADY\n")
                     elif command == "finger bob":
                         send(": finger\n|login  : bob\n|name   : Sample Player\n|info   : I play 8x8 and random openings.\n"
                              "|since  : 09 Oct 2026 18:00:00\n|idle   : 00:04:12, on line : 01:23:04\n"
@@ -161,10 +177,15 @@ def run(registered, screen, screenshot, rejected=False, language=None):
     assert result.is_file() and result.read_text(encoding="utf-8").startswith("PASS:"), result
     assert user_data_fingerprint() == original_user_data, "GUI test changed the user's settings, accounts or journal"
     match_commands = [command for command in commands if command.startswith(("t /os rated ", "t /os open "))]
-    if registered and not rejected:
-        assert "t /os rated +" in match_commands and "t /os open 1" in match_commands, commands
+    if registered and screen == "server-settings":
+        assert match_commands == ["t /os open 3", "t /os rated -"], commands
+        assert "t /os aform" in commands and "info 8x8 and random openings" in commands, commands
     else:
         assert not match_commands, commands
+    if screen and screen.startswith("server-settings"):
+        assert commands.count("finger alice") == commands.count("t /os finger alice") == (2 if registered else 0)
+        assert sum(c.startswith("t /os dform") for c in commands) == int(registered), commands
+        assert "t /os notify +" not in commands and "ts vt100 -" not in commands
     if not rejected:
         assert "t /os who 8 a" in commands and "t /os who 8r a" in commands, commands
         assert "chann + .chat .tourney" in commands, commands
@@ -226,6 +247,9 @@ if __name__ == "__main__":
     run(True, "", "lobby.png")
     run(True, "players", "registered-players.png")
     run(True, "settings", "settings.png")
+    run(True, "server-settings", "server-settings.png")
+    run(True, "server-settings-error", "../build/rejected-edit.png")
+    run(False, "server-settings", "../build/guest-edit.png")
     run(False, "settings", "../build/guest-settings.png")
     run(True, "profile", "profile.png")
     run(True, "stats", "server-stats.png")

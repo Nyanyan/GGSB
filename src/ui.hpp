@@ -106,7 +106,13 @@ public:
         size = font_size(size);
         const auto& f = monospaced ? mono : strong ? bold : font;
         if (f(value).region(size).w > region.w) {
-            while (value.size() && f(value + U"…").region(size).w > region.w) value.pop_back();
+            size_t lo = 0, hi = value.size();
+            while (lo < hi) {
+                const auto mid = (lo + hi + 1) / 2;
+                if (f(value.substr(0, mid) + U"…").region(size).w <= region.w) lo = mid;
+                else hi = mid - 1;
+            }
+            value.resize(lo);
             value += U"…";
         }
         f(value).draw(size, region.pos, color);
@@ -211,8 +217,15 @@ public:
             RectF content{r.x + 12, r.y + 9, r.w - 24, r.h - 14};
             // Keep the insertion point visible when editing a long command.
             String prefix = shown.substr(0, Min(state.cursor + editing.size(), shown.size()));
-            while (active && !prefix.empty() && input_font(prefix).region(17).w > content.w - 6) {
-                prefix.erase(prefix.begin()); shown.erase(shown.begin());
+            if (active && input_font(prefix).region(17).w > content.w - 6) {
+                size_t lo = 0, hi = prefix.size();
+                while (lo < hi) {
+                    const auto mid = (lo + hi) / 2;
+                    if (input_font(prefix.substr(mid)).region(17).w <= content.w - 6) hi = mid;
+                    else lo = mid + 1;
+                }
+                prefix = prefix.substr(lo);
+                shown = shown.substr(lo);
             }
             if (active && state.all) RectF{content.x, content.y + 2, Min(content.w, input_font(shown).region(17).w), 23}.draw(ColorF{mint, 0.2});
             clipped(shown, 17, content, text, false, monospaced);

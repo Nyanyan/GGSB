@@ -26,6 +26,7 @@ class Connection {
     std::thread worker_;
     std::atomic<bool> stopping_{false}, online_{false}, auth_failed_{false};
     std::atomic<int> epoch_{0};
+    std::atomic<bool> subscribe_all_{true};
     mutable std::mutex mutex_;
     std::deque<std::string> outgoing_;
     std::vector<ggs::Message> incoming_;
@@ -134,7 +135,8 @@ class Connection {
             auth_failed_ = true; status("認証に失敗しました。接続設定を確認してください"); return;
         }
         framer.tick(now() + 1000); deliver(framer);
-        for (const auto& command : {"ms /os", "ts client -", "ts vt100 -", "who", "chann + .chat .tourney", "t /os notify + *", "t /os notify +", "t /os match", "t /os who 8 a", "t /os who 8r a", "t /os request"}) {
+        for (const auto& command : {"ms /os", "ts client -", "who", "chann + .chat .tourney", "t /os notify + *", "t /os match", "t /os who 8 a", "t /os who 8r a", "t /os request"}) {
+            if (!subscribe_all_ && std::string_view(command) == "t /os notify + *") continue;
             if (!write(socket, command)) return;
         }
         discard_pending(); ++epoch_; online_ = true; status("接続中 · " + username_);
@@ -177,6 +179,7 @@ public:
     void start() { if (!worker_.joinable()) worker_ = std::thread([this] { run(); }); }
     void stop() { stopping_ = true; if (worker_.joinable()) worker_.join(); }
     bool online() const { return online_; }
+    void subscribe_all(bool enabled) { subscribe_all_ = enabled; }
     int epoch() const { return epoch_; }
     std::string status() const { std::lock_guard lock(mutex_); return status_; }
     bool send(const std::string& command) {

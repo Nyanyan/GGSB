@@ -62,7 +62,9 @@ inline void Application::draw_player_profile() {
     summary(641, ui::tr(U"中断局数"), setting("stored"));
     if (p.button({362, 709, 322, 49}, ui::tr(U"チャット"), false, true, mint, 19)) open_chat(info.player);
     if (p.button({362, 774, 322, 49}, ui::tr(U"記録・成績"), false, true, mint, 19)) select_player(info.player);
-    if (may_match() && p.button({362, 839, 322, 49}, ui::tr(U"対局を申し込む"), true,
+    if (may_match() && info.player == model.username) {
+        if (p.button({362, 839, 322, 49}, ui::tr(U"GGSアカウント設定"), true, true, mint, 19)) open_server_settings();
+    } else if (may_match() && p.button({362, 839, 322, 49}, ui::tr(U"対局を申し込む"), true,
         user && user->state != "x" && info.player != model.username, mint, 19)) challenge(str(info.player));
 
     p.card({736, 215, 838, 745});
