@@ -134,6 +134,14 @@ int main(int argc, char** argv) {
                 if (cell < 0) CHECK(timeline.placed_at(ply) == timeline.placed_at(ply + 1));
             }
             CHECK(std::abs(score_black(pos)) <= 64);
+            const auto transcript = export_transcript(timeline, "8");
+            CHECK(transcript.size() == size_t(2 * timeline.placed()));
+            Position replay = initial_position();
+            for (size_t i = 0; i < transcript.size(); i += 2) {
+                if (!legal_moves(replay)) CHECK(apply_move(replay, true, -1));
+                CHECK(apply_move(replay, false, transcript[i] - 'a' + 8 * (transcript[i+1] - '1')));
+            }
+            CHECK(replay == pos);
             CHECK(!apply_move(pos, true, -1));
             const auto curve = timeline.graph_series(BLACK);
             CHECK(curve.size() == size_t(timeline.placed() + 1));
@@ -507,6 +515,22 @@ int main(int argc, char** argv) {
         auto saved = export_ggf(match.game[0], match.type); CHECK(!saved.empty());
         Match imported; std::string error;
         CHECK(import_ggf(saved, imported, error)); CHECK(imported.game[0].pos == match.game[0].pos);
+        const auto random_text = export_transcript(match.game[0], match.type);
+        CHECK(random_text.find('\n') == 66 && random_text.substr(64, 3) == " X\n");
+        CHECK(random_text.substr(0, 64).find_first_not_of("XO-") == std::string::npos);
+        CHECK(export_transcript(imported.game[0], imported.type) == random_text);
+        CHECK(export_ggf(imported.game[0], imported.type) == saved);
+        {
+            Match single;
+            CHECK(import_ggf("(;PB[a]PW[b]TY[8]B[D3]W[C3])", single, error));
+            CHECK(export_transcript(single.game[0], "8") == "d3c3");
+            auto white = single.game[0];
+            white.history.erase(white.history.begin());
+            white.moves.erase(white.moves.begin());
+            CHECK(export_transcript(white, "8") == "-------------------X-------XX------XO--------------------------- O\nc3");
+            white.history.clear();
+            CHECK(export_transcript(white, "8").empty() && export_ggf(white, "8").empty());
+        }
         CHECK(!imported.game[0].clock_at(BLACK, 1)); // GGSB exports no clock history.
         CHECK(imported.game[0].moves.size() == match.game[0].moves.size());
         auto saved_second = export_ggf(match.game[1], match.type);

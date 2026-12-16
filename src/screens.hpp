@@ -555,9 +555,9 @@ inline void Application::draw_inspector(Match& m) {
     auto& g = m.game[active_board];
     p.label(ui::tr(U"手数"), 10, 1316, 225, muted); p.label(ui::tr(U"黒 / BLACK"), 10, 1354, 225, muted); p.label(ui::tr(U"白 / WHITE"), 10, 1457, 225, muted);
     const int row_count = int((g.moves.size() + 1) / 2);
-    const int visible = 9;
+    const int visible = 8;
     if (move_follow_tail) move_offset = ListScroll::maximum(row_count, visible);
-    p.scroll_list("moves", {1310, 246, 238, 261}, {1558, 246, 10, 261}, row_count, visible, move_offset);
+    p.scroll_list("moves", {1310, 246, 238, 232}, {1558, 246, 10, 232}, row_count, visible, move_offset);
     move_follow_tail = move_offset == ListScroll::maximum(row_count, visible);
     const int start = move_offset;
     if (!g.history_ok) p.label(ui::tr(U"履歴を受信しています…"), 13, 1316, 260, muted);
@@ -574,9 +574,19 @@ inline void Application::draw_inspector(Match& m) {
             if (!p.blocked && cell.leftClicked()) seek(move.ply);
         }
     }
-    Line{1314, 527, 1553, 527}.draw(1, line);
-    if (p.button({1313, 542, 111, 30}, ui::tr(U"棋譜を保存"))) export_record();
-    if (p.button({1435, 542, 119, 30}, flip_board ? ui::tr(U"盤の向きを戻す") : ui::tr(U"盤を反転"))) flip_board = !flip_board;
+    Line{1314, 486, 1553, 486}.draw(1, line);
+    const bool ready = complete_record(g);
+    auto copy = [&](const std::string& content, const String& message) {
+        if (content.empty()) return;
+        Clipboard::SetText(str(content));
+        notify(message);
+    };
+    if (p.button({1313, 497, 117, 36}, ui::tr(U"棋譜をコピー"), false, ready && (!g.moves.empty() || g.history.front() != initial_position())))
+        copy(export_transcript(g, m.type), ui::tr(U"棋譜をコピーしました"));
+    if (p.button({1437, 497, 117, 36}, ui::tr(U"GGFをコピー"), false, ready))
+        copy(export_ggf(g, m.type), ui::tr(U"GGFをコピーしました"));
+    if (p.button({1313, 541, 117, 36}, ui::tr(U"棋譜を保存"))) export_record();
+    if (p.button({1437, 541, 117, 36}, flip_board ? ui::tr(U"盤の向きを戻す") : ui::tr(U"盤を反転"))) flip_board = !flip_board;
     p.clipped(cursor() >= 0 ? ui::tr(U"履歴閲覧中 · 着手は送信されません") : m.finished ? ui::tr(U"終局 · グラフから棋譜を再生できます") : ui::tr(U"グラフをクリックして履歴を表示"), 10, {1316, 587, 239, 19}, muted);
     p.card({1295, 632, 279, 328});
     p.label(ui::tr(U"チャット"), 17, 1314, 647, text, true);

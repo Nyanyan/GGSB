@@ -75,6 +75,8 @@ struct ReplayClock {
 
 struct Game {
     std::string id;
+    // A single imported board can still belong to a synchro match.
+    std::string imported_type;
     std::string name[2];
     double rating[2]{};
     Position pos{}, previous{};
@@ -851,12 +853,28 @@ inline std::string escaped_property(const std::string& s) {
     for (char c : s) { if (c == '\\' || c == ']') r += '\\'; if (c != '\r' && c != '\n') r += c; }
     return r;
 }
+inline bool complete_record(const Game& g) {
+    return g.history_ok && g.history.size() == g.moves.size() + 1 && g.history.back() == g.pos;
+}
+inline std::string export_transcript(const Game& g, const std::string& type) {
+    if (!complete_record(g)) return {};
+    const auto& start = g.history.front();
+    std::string text;
+    if (type.find_first_of("rR") != std::string::npos || g.imported_type.find_first_of("rR") != std::string::npos || start != initial_position()) {
+        for (int cell = 0; cell < 64; ++cell)
+            text += at(start, cell) == BLACK ? 'X' : at(start, cell) == WHITE ? 'O' : '-';
+        text += start.to_move == BLACK ? " X\n" : " O\n";
+    }
+    // Compact Othello transcripts omit forced passes. GGF retains them.
+    for (const auto& move : g.moves) if (!move.pass) text += ggs::to_lower(coordinate(move.cell));
+    return text;
+}
 inline std::string export_ggf(const Game& g, const std::string& type) {
-    if (!g.history_ok || g.history.empty()) return {};
+    if (!complete_record(g)) return {};
     const auto& start = g.history.front();
     std::ostringstream out;
     out << "(;GM[Othello]PC[GGS / GGSB]PB[" << escaped_property(g.name[BLACK]) << "]PW[" << escaped_property(g.name[WHITE])
-        << "]RB[" << g.rating[BLACK] << "]RW[" << g.rating[WHITE] << "]TI[00:00]TY[" << escaped_property(type) << "]BO[8 ";
+        << "]RB[" << g.rating[BLACK] << "]RW[" << g.rating[WHITE] << "]TI[00:00]TY[" << escaped_property(g.imported_type.empty() ? type : g.imported_type) << "]BO[8 ";
     for (int i = 0; i < 64; ++i) { out << (at(start, i) == BLACK ? '*' : at(start, i) == WHITE ? 'O' : '-'); if (i % 8 == 7) out << ' '; }
     out << ' ' << (start.to_move == BLACK ? '*' : 'O') << ']';
     for (size_t i = 0; i < g.moves.size(); ++i) {
@@ -902,6 +920,7 @@ inline bool import_ggf(const std::string& text, Match& match, std::string& error
         } else if (key == "RE") { g.has_official_result = ggs::parse_double(value.substr(0, value.find(':')), g.result_black); g.finished = g.has_official_result; }
     }
     if (g.name[BLACK].empty() || g.name[WHITE].empty() || !supported_type(type)) { error = "有効なオセロGGF棋譜ではありません"; return false; }
+    g.imported_type = type;
     if (g.history.empty()) g.history.push_back(p);
     g.pos = p; g.active = g.history_ok = true; g.ply = int(g.moves.size());
     g.last_cell = g.moves.empty() || g.moves.back().pass ? -1 : g.moves.back().cell;
