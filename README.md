@@ -1,4 +1,4 @@
-# GGSB v0.5
+# GGSB v0.6
 
 [English](#english) | [日本語](#日本語)
 
@@ -60,7 +60,18 @@ If a file cannot be decrypted, the app leaves it untouched and shows an error. Y
 - **Multiple matches** displays up to four matches per page. Ongoing matches appear first, newest start notification first, followed by finished matches, newest finish first. Matches already in progress when first discovered have no start timestamp in the GGS response; these follow known starts in reverse discovery order. Finished matches show the local date and time when completion was received, and stay until you choose **Stop watching**, even if GGS reuses their match IDs. Each synchro match shows two boards and a combined evaluation graph. Add watched matches from the lobby; use the pages to view five or more matches. Click anywhere in a match's area to open its main view. **Stop watching** in each area removes that match without opening it. You cannot stop watching your own ongoing match.
 - **Players** shows ratings for standard starts (`8`) and random starts (`8r`) side by side. Both ratings also appear near the IDs in the match view; values that have not arrived show “—”. Each player's ratings update as soon as match notifications, board updates, final rating updates or player-list replies arrive. The latest received value replaces the previous value for that player and rating type, including rounded values. Refreshing a list retains known ratings for players absent from the reply, so their match views continue to show the latest received values. You can also check whether a player is accepting challenges and send a challenge.
 - **Profile** and **Statistics** open the selected player's details. Switch tabs to view their GGS profile or their results from `/os`. The statistics tab shows totals and a breakdown by match type. A draw counts as half a win. **Refresh** reloads the active tab. **Back to players** or Esc restores the filtered list at its previous scroll position.
-- **Profile** combines `finger username` and `t /os finger username`. It shows the match limit, rated setting, adjourned games and the player's automatic challenge rules. For ordinary challenges, the server checks **Auto-decline** before **Auto-accept**. Tournament games are exempt. **Show formulas** displays the exact expressions. Unrecognized conditions remain visible in their original form.
+- **Profile** combines `finger username` and `t /os finger username`. It shows the match limit, rated setting, adjourned games and the player's automatic challenge rules. For ordinary challenges, the server checks **Auto-decline** before **Auto-accept**. Tournament games are exempt. Hover over a condition in the original GGS expression to see its meaning. **Show explanations** switches to a readable list.
+
+### GGS account settings
+
+After signing in with a registered account, open **GGS account settings** from **Settings** or your own profile. The editor reads the current GGS and `/os` settings for your login.
+
+- Enter GGS formulas under **Challenges**. For example, `!saved & (size!=8 | anti)` declines new challenges on other board sizes and new anti-Othello games. Click a condition in the preview to edit it. Clear a field to disable that rule.
+- Set the match limit, rated mode and clock trust. A limit of zero closes challenges. Reducing the limit to the number of ongoing matches or below cancels pending requests.
+- Edit notifications, player lists, the public profile and terminal bells. Removing `*` from `/os notify` limits live lobby updates. GGSB remembers this choice locally per account and server.
+- **Apply changes** sends edits across all tabs and checks the results on the server. If the server rejects a formula, correct it in the editor. **Reload** discards pending edits.
+
+![GGS account settings](docs/server-settings.png)
 
 ![Watching multiple matches](docs/multi.png)
 
@@ -269,7 +280,7 @@ Siv3D 0.6.16で作った、GGS（Generic Game Server）用のオセロGUIです�
 
 ビルド済みの `App/GGSB.exe` を起動してください。接続画面が開きます。保存済みアカウントを選ぶか、ホスト・ポート・ユーザー名・パスワードを入力して「接続する」を押してください。既定の接続先は `skatgame.net:5000` です。接続待ちや認証失敗時は接続画面に留まり、ログインが完了するとロビーに移ります。
 
-![起動時の接続画面](docs/startup.png)
+![起動時の接続画面](docs/startup-ja.png)
 
 接続するとロビーに対局一覧が表示されます。「観戦する」で盤を開くか、「対局を申し込む」で通常戦・シンクロ戦・ランダム開始局面と時計を設定してください。相手を空欄にすると公開募集になります。届いた申込は、ロビーの「対局募集」から受諾・辞退できます。
 
@@ -315,7 +326,18 @@ Siv3D 0.6.16で作った、GGS（Generic Game Server）用のオセロGUIです�
 - 「複数対局」では、1ページに4対戦まで同時表示できます。対局中のものを開始通知が新しい順に並べ、その後に終了済みのものを終了時刻が新しい順に並べます。初回取得時点で既に進行中の対局はGGSの応答に開始時刻がないため、開始通知を受信した対局の後に、初回取得が新しい順で並びます。終了済みの対局には、終了を受信した日時をPCの現地時刻で表示します。「観戦を終了」を押すまで残り、GGSで同じ対局IDが再利用されても保持します。シンクロ戦はそれぞれ2面と合算グラフを表示します。観戦する対局はロビーから追加でき、5対戦以上はページを切り替えて確認できます。対局エリア内をクリックすると、その対局画面を開きます。各エリアの「観戦を終了」では、対局画面を開かずに観戦を終了できます。自分の対局が進行中の場合、観戦は終了できません。
 - 「プレイヤー」画面では通常開始の `8` とランダム開始の `8r` のレーティングを並べて表示します。対局画面のID付近にも2種類を表示し、未受信の値は「—」になります。対局通知・盤面更新・終局時のレート更新通知・プレイヤー一覧の応答を受信するたびに、そのプレイヤーの該当する種類のレートを更新します。丸め値を含め、最後に受信した値を表示します。一覧の再取得で応答に含まれなかった人のレートも保持するため、対局画面では引き続き取得済みの最新値を表示します。対局受付状態の確認や対局申込もできます。
 - 「プロフィール」または「対局成績」を押すと、選んだプレイヤーの詳細画面が開きます。タブを切り替えると、GGSのプロフィールと `/os` の対局成績を確認できます。成績は全タイプの合計とタイプ別の内訳を表示し、勝率は引き分けを0.5勝として計算します。「更新」で表示中の情報を再取得できます。「一覧に戻る」または Esc で、検索条件とスクロール位置を保ったまま一覧に戻れます。
-- 「プロフィール」では `finger ユーザー名` と `t /os finger ユーザー名` の結果をまとめて表示します。同時対局の上限、レーティング対局の設定、中断局数に加え、申込を自動で断る条件と受ける条件を確認できます。通常の申込では自動辞退（decline）を先に判定し、該当しなければ自動承諾（accept）を判定します。大会対局は対象外です。「条件式を表示」で元の式に切り替えられます。解釈できない条件は原式のまま表示します。
+- 「プロフィール」では `finger ユーザー名` と `t /os finger ユーザー名` の結果をまとめて表示します。同時対局の上限、レーティング対局の設定、中断局数に加え、申込を自動で断る条件と受ける条件を確認できます。通常の申込では自動辞退（decline）を先に判定し、該当しなければ自動承諾（accept）を判定します。大会対局は対象外です。GGSの原式にマウスを合わせると、条件ごとの意味が表示されます。「説明を表示」で読みやすい一覧に切り替えられます。
+
+### GGSアカウント設定
+
+登録アカウントでログインし、「接続・設定」または自分のプロフィールから「GGSアカウント設定」を開きます。ログイン中の本人の設定をGGSと `/os` から取得します。
+
+- 「対局条件」で自動辞退・自動承諾の式を入力できます。たとえば自動辞退を `!saved & (size!=8 | anti)` にすると、新規対局のうち8×8以外の盤面か逆オセロの申込を断ります。プレビューの条件をクリックすると、その位置から編集できます。空欄でその式を解除します。
+- 同時対局数の上限、レーティング対局、時計の信頼設定を変更できます。上限を0にすると受付を停止します。対局中の数以下にすると保留中の申込も取り消されます。
+- 通知、自動観戦、無視リスト、公開プロフィール、端末ベルなどを変更できます。`/os notify` から `*` を外すと、ロビーの自動更新の対象が限られます。この選択は接続先とアカウントごとにローカルに保存します。
+- 「変更を適用」で全タブの変更分を送信し、サーバーから再取得して結果を確認します。式が拒否された場合はそのまま修正できます。「再読み込み」で編集中の内容を破棄します。
+
+![GGSアカウント設定](docs/server-settings-ja.png)
 
 ![複数対局の観戦画面](docs/multi.png)
 

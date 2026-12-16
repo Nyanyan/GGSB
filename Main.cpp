@@ -238,6 +238,7 @@ void Main() {
                 const bool success = !expected_registered ? app.page == 1 && editor.state == Editor::Idle
                     : editor.info.player == "alice" && app.page == ggsb::Application::ServerSettingsPage
                         && (reject ? editor.state == Editor::Failed && editor.fields.at("decline").value == U"unknown"
+                            && editor.formula_error.contains(U"invalid expression")
                             : editor.state == Editor::Saved && editor.changes().commands.empty());
                 TextWriter result{session_result, TextEncoding::UTF8_NO_BOM};
                 result.writeln(success ? U"PASS: account settings" : U"FAIL: account settings");

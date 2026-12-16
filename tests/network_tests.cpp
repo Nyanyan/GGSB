@@ -47,14 +47,14 @@ static bool eventually(std::function<bool()> predicate, int ms = 4500) {
     for (int i = 0; i < ms / 10; ++i) { if (predicate()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(10)); }
     return false;
 }
-static void authenticate(SOCKET socket, bool registered = true) {
+static void authenticate(SOCKET socket, bool registered = true, bool subscribe_all = true) {
     write_all(socket, "GGS\r\nEnter login (yours, or one you'd like to use).\r\n");
     check(read_line(socket) == "alice", "username");
     write_all(socket, "pass"); std::this_thread::sleep_for(std::chrono::milliseconds(20)); write_all(socket, "word: ");
     check(read_line(socket) == "secret-example", "password");
     write_all(socket, "\r\nREADY\r\n");
     bool chat_joined = false, all_matches_subscribed = false;
-    for (int i = 0; i < 9; ++i) {
+    for (int i = 0; i < (subscribe_all ? 9 : 8); ++i) {
         const auto command = read_line(socket); check(!command.empty(), "initial command");
         if (command == "chann + .chat .tourney") chat_joined = true;
         if (command == "t /os notify + *") all_matches_subscribed = true;
@@ -64,7 +64,7 @@ static void authenticate(SOCKET socket, bool registered = true) {
         check(command.find("rated") == std::string::npos && command.find(" open ") == std::string::npos, "no match settings before identity");
     }
     check(chat_joined, "public and tournament channels joined after login and reconnect");
-    check(all_matches_subscribed, "all match start/end notifications subscribed after login and reconnect");
+    check(all_matches_subscribed == subscribe_all, "respect account match subscription on login and reconnect");
 }
 int main() {
     WSADATA wsa{}; WSAStartup(MAKEWORD(2, 2), &wsa);
@@ -159,6 +159,16 @@ int main() {
         check(eventually([&] { return guest_lobby_received.load(); }), "guest lobby command reaches server");
         guest_connection.stop(); guest.join();
         for (const auto& message : guest_model.console) check(!ggsb::unregistered_notice(message), "registration notice omitted from console");
+        MockServer custom([](SOCKET s) {
+            authenticate(s, true, false);
+            check(read_line(s) == "t /os finger alice", "no implicit notify wildcard after opt-out");
+        });
+        ggsb::Connection custom_connection("127.0.0.1", custom.port, "alice", "secret-example");
+        custom_connection.subscribe_all(false);
+        custom_connection.start();
+        check(eventually([&] { return custom_connection.online(); }), "custom notify login");
+        check(custom_connection.send("t /os finger alice"), "read back custom settings");
+        custom.join(); custom_connection.stop();
         MockServer invalid([](SOCKET s) {
             write_all(s, "Enter login\n"); check(read_line(s) == "alice", "invalid username");
             write_all(s, "password:\n"); check(read_line(s) == "secret-example", "invalid password");

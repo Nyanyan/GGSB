@@ -14,6 +14,7 @@ inline void Application::open_server_settings() {
 inline void Application::read_server_settings(bool applying) {
     if (!may_match() || !player_info_command(model.username)) return;
     editor.state = applying ? ServerEditor::Applying : ServerEditor::Reading;
+    editor.formula_error.clear();
     if (!applying) editor.pending = {};
     editor.preview[0] = editor.preview[1] = 0;
     p.focus.clear();
@@ -125,13 +126,38 @@ inline void Application::draw_server_settings() {
                 p.label(i ? ui::tr(U"自動では受けない") : ui::tr(U"自動では断らない"), 18, 364, y + 99, muted);
                 continue;
             }
+            if (std::any_of(raw.begin(), raw.end(), [](unsigned char c) { return c >= 128; })) {
+                p.label(ui::tr(U"条件式は半角の英数字と記号で入力してください。"), 18, 364, y + 99, red);
+                continue;
+            }
             auto rows = formula_rows(p, raw, model.username, 1140);
             auto& offset = editor.preview[i];
-            p.scroll_list(key, {364, y + 91, 1178, 89}, {1531, y + 91, 10, 89}, int(rows.size()), 3, offset);
-            for (int j = 0; j < 3 && j + offset < int(rows.size()); ++j)
-                tip.row(p, rows[j + offset], {364, y + 92 + 29 * j}, i ? mint : orange, Cursor::PosF());
+            if (rows.size() > 3) p.scroll_list(key, {364, y + 91, 1178, 89}, {1531, y + 91, 10, 89}, int(rows.size()), 3, offset);
+            else offset = 0;
+            const double cell = p.mono(U"M").region(20).w;
+            size_t start = 0;
+            for (int j = 0; j < offset + 3 && j < int(rows.size()); ++j) {
+                size_t length = 0;
+                for (const auto& piece : rows[j]) length += piece.source.size();
+                if (j >= offset) {
+                    const Vec2 pos{364, y + 92 + 29 * (j - offset)};
+                    tip.row(p, rows[j], pos, i ? mint : orange, Cursor::PosF());
+                    const RectF row{pos, length * cell, 29};
+                    if (!p.blocked && row.mouseOver()) {
+                        Cursor::RequestStyle(CursorStyle::IBeam);
+                        if (row.leftClicked()) {
+                            auto& field = editor.fields.at(key);
+                            field.cursor = Min(field.value.size(), start + size_t((Cursor::PosF().x - pos.x) / cell + 0.5));
+                            field.all = false;
+                            p.focus = "server." + key;
+                            p.hit_field = true;
+                        }
+                    }
+                }
+                start += length;
+            }
         }
-        note(ui::tr(U"色付きの条件にマウスを合わせると意味が表示されます。自動辞退を先に判定します。"), 822);
+        note(ui::tr(U"色付きの条件にマウスを合わせると意味を表示し、クリックするとその位置を編集できます。自動辞退が優先です。"), 822);
     } else if (editor.tab == 1) {
         heading(ui::tr(U"対局サービスの通知") + U"   /os", 309);
         toggle("request.alert", ui::tr(U"対局申込の通知") + U"   request", 364, 375);
@@ -195,13 +221,15 @@ inline void Application::draw_server_settings() {
         }
     }
     const auto change = editor.changes();
-    const bool invalid = !change.invalid.empty(), failed = editor.state == ServerEditor::Failed;
+    const bool invalid = !change.invalid.empty();
+    const bool failed = editor.state == ServerEditor::Failed && !change.commands.empty();
     String status;
     if (invalid) status = ui::tr(U"入力内容を確認してください") + U"   " + str(change.invalid);
+    else if (failed && !editor.formula_error.empty()) status = ui::tr(U"式を保存できませんでした") + U"   " + editor.formula_error;
     else if (failed) {
         status = ui::tr(U"変更を確認できませんでした");
+        const auto current = editable_settings(editor.info);
         for (const auto& [key, value] : editor.pending.expected) {
-            const auto current = editable_settings(editor.info);
             if (!current.contains(key) || !same_setting(key, current.at(key), value)) status += U"   " + str(key);
         }
     }

@@ -25,6 +25,7 @@ public:
         PlayerInfo info;
         std::map<std::string, ui::Field> fields;
         ServerUpdate pending;
+        String formula_error;
         enum State { Idle, Reading, Applying, Ready, Saved, Failed } state = Idle;
         int tab = 0, back = 4, preview[2]{};
         bool busy() const { return state == Reading || state == Applying; }
@@ -380,7 +381,12 @@ public:
                     if (found != pending_moves.end() && !board.moves.empty() && board.moves.back().ply > found->second) pending_moves.erase(found);
                 }
                 model.receive(message, now());
-                if (editor.busy()) editor.info.receive(message);
+                if (editor.busy()) {
+                    editor.info.receive(message);
+                    if (editor.state == ServerEditor::Applying &&
+                        (message.head.starts_with("/os: dform ERR") || message.head.starts_with("/os: aform ERR")))
+                        editor.formula_error = ui::str(message.text()).replace(U"\n", U" ");
+                }
                 receive_records(message);
                 if (!unregistered_notice(message) && server_error(message)) { pending_moves.clear(); notify(ui::str(message.head)); }
             }
