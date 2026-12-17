@@ -13,7 +13,7 @@ inline String signed_value(double value, int decimals = 1) { return (value >= 0 
 inline void draw_eval_curves(const LineString& green, const LineString& blue_points, bool compact) {
     const bool light = current_theme == Theme::Light;
     const double solid_width = compact ? (light ? 2.2 : 1.6) : (light ? 2.8 : 2.0);
-    const double dot_width = compact ? 2.6 : 3.4;
+    const double dot_width = compact ? 3.6 : 4.8;
     if (green.size() > 1) green.draw(solid_width, mint);
     for (size_t i = 1; i < blue_points.size(); ++i)
         Line{blue_points[i - 1], blue_points[i]}.draw(LineStyle::RoundDot, dot_width, graph_blue);
