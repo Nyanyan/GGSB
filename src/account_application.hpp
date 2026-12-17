@@ -55,18 +55,31 @@ inline void Application::seed_account_preview() {
     select_account(main.id);
 }
 inline bool Application::verify_account_workflow() {
-    auto original_accounts = std::move(accounts);
-    const auto old_host = host, old_port = port, old_user = username, old_password = password, old_label = account_label;
-    const auto old_selected = selected_account, old_error = account_error; const bool old_save_login = save_login;
-    accounts = AccountVault{std::filesystem::path(L"records/gui_smoke/accounts.dat")};
-    new_account(); host.value = U"SKATGAME.NET"; port.value = U"5000"; username.value = U"gui-account-test"; password.value = U"synthetic-gui-password"; account_label.value = U"GUIテスト";
-    bool ok = save_account(); const auto id = selected_account; new_account(); select_account(id);
-    ok &= username.value == U"gui-account-test" && password.value == U"synthetic-gui-password" && host.value == U"skatgame.net" && account_label.value == U"GUIテスト";
-    AccountVault reopened{std::filesystem::path(L"records/gui_smoke/accounts.dat")}; std::string error;
-    ok &= reopened.load(error) && reopened.find(id) && reopened.preferred() == id;
-    delete_account(); ok &= accounts.accounts().empty() && password.value.empty() && selected_account.empty();
-    accounts = std::move(original_accounts); host = old_host; port = old_port; username = old_user; password = old_password; account_label = old_label;
-    selected_account = old_selected; account_error = old_error; save_login = old_save_login; p.focus.clear();
-    return ok;
+    const std::filesystem::path path{L"records/gui_smoke/accounts.dat"};
+    INI settings{U"settings.ini"};
+    settings.write(U"connection", U"host", U"127.0.0.1");
+    settings.write(U"connection", U"port", U"5001");
+    settings.write(U"connection", U"username", U"legacy-user");
+    std::string id;
+    {
+        Application first{settings, AccountVault{path}};
+        if (!first.username.value.empty() || first.connection) return false;
+        first.host.value = U"LOCALHOST"; first.port.value = U"5000";
+        first.username.value = U"gui-account-test"; first.password.value = U"synthetic-gui-password";
+        first.account_label.value = U"GUIテスト";
+        if (!first.save_account()) return false;
+        id = first.selected_account;
+    }
+    Application reopened{settings, AccountVault{path}};
+    if (!reopened.accounts.find(id) || reopened.accounts.preferred() != id
+        || reopened.page != ConnectionPage || reopened.mode != Mode::Offline || reopened.connection
+        || !reopened.selected_account.empty() || !reopened.account_label.value.empty()
+        || !reopened.username.value.empty() || !reopened.password.value.empty() || reopened.save_login
+        || reopened.host.value != U"127.0.0.1" || reopened.port.value != U"5001") return false;
+    reopened.select_account(id);
+    if (reopened.connection || reopened.username.value != U"gui-account-test" || reopened.password.value != U"synthetic-gui-password"
+        || reopened.host.value != U"localhost" || reopened.port.value != U"5000" || reopened.account_label.value != U"GUIテスト") return false;
+    reopened.delete_account();
+    return reopened.accounts.accounts().empty() && reopened.password.value.empty() && reopened.selected_account.empty();
 }
 }

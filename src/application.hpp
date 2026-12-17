@@ -88,8 +88,8 @@ public:
     bool records_writable = true;
     FilePath records_file = U"records/players.ggsb";
 
-    Application() {
-        INI settings{U"settings.ini"};
+    Application() : Application(INI{U"settings.ini"}, AccountVault{}) {}
+    Application(const INI& settings, AccountVault vault) : accounts(std::move(vault)) {
         host.value = settings.getOr<String>(U"connection.host", U"skatgame.net");
         port.value = settings.getOr<String>(U"connection.port", U"5000");
         legal_hints = settings.getOr<bool>(U"view.legal_hints", true);
