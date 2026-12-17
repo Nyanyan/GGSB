@@ -13,13 +13,13 @@ inline String signed_value(double value, int decimals = 1) { return (value >= 0 
 inline void draw_eval_curves(const LineString& green, const LineString& blue_points, bool compact) {
     const bool light = current_theme == Theme::Light;
     const double solid_width = compact ? (light ? 2.2 : 1.6) : (light ? 2.8 : 2.0);
-    const double dot_width = compact ? 3.6 : 4.8;
+    const double dot_width = compact ? 4.8 : 6.4;
     if (blue_points.size() > 1) blue_points.draw(solid_width, graph_blue);
     for (size_t i = 1; i < green.size(); ++i)
         Line{green[i - 1], green[i]}.draw(LineStyle::RoundDot, dot_width, mint);
     // Keep the square corners visible when both evaluations coincide.
     const double half_side = compact ? 3.0 : 4.0;
-    const double radius = compact ? 2.0 : 2.9;
+    const double radius = compact ? 2.6 : 3.6;
     for (const auto& point : blue_points)
         RectF{point.x - half_side, point.y - half_side, half_side * 2, half_side * 2}.draw(graph_blue);
     for (const auto& point : green) {
