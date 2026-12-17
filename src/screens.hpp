@@ -440,7 +440,7 @@ inline void Application::draw_connection_form(bool startup) {
     p.label(ui::tr(U"ホスト"), 13, 706, 337, muted); p.label(ui::tr(U"ポート"), 13, 1085, 337, muted);
     p.input("host", host, {706, 363, 355, 42}); p.input("port", port, {1080, 363, 131, 42});
     p.label(ui::tr(U"ID / ユーザー名"), 13, 706, 423, muted); p.input("username", username, {706, 449, 505, 42}, ui::tr(U"GGSのログイン名"));
-    p.label(ui::tr(U"パスワード"), 13, 706, 509, muted); bool enter = p.input("password", password, {706, 535, 505, 42}, ui::tr(U"パスワード"), true);
+    p.label(ui::tr(U"パスワード"), 13, 706, 509, muted); p.input("password", password, {706, 535, 505, 42}, ui::tr(U"パスワード"), true);
     p.toggle({706, 596, 505, 39}, ui::tr(U"接続時にID・パスワードを保存"), save_login);
     const bool is_new_account = selected_account.empty();
     if (p.button({706, 658, 343, 38}, is_new_account ? ui::tr(U"アカウントを保存") : ui::tr(U"変更を保存"), is_new_account, accounts.writable())) save_account();
@@ -454,7 +454,7 @@ inline void Application::draw_connection_form(bool startup) {
     } else {
         if (p.button({706, 813, 150, 47}, ui::tr(U"キャンセル"))) modal.clear();
     }
-    if (p.button({875, 813, 336, 47}, save_login ? ui::tr(U"保存して接続する") : ui::tr(U"接続する"), true) || enter) connect();
+    if (p.button({875, 813, 336, 47}, save_login ? ui::tr(U"保存して接続する") : ui::tr(U"接続する"), true)) connect();
 }
 
 inline void Application::draw_modal() {

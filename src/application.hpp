@@ -92,7 +92,6 @@ public:
         INI settings{U"settings.ini"};
         host.value = settings.getOr<String>(U"connection.host", U"skatgame.net");
         port.value = settings.getOr<String>(U"connection.port", U"5000");
-        username.value = settings.getOr<String>(U"connection.username", U"");
         legal_hints = settings.getOr<bool>(U"view.legal_hints", true);
         sound = settings.getOr<bool>(U"view.sound", true);
         audio.set_volume(settings.getOr<int>(U"audio.volume", 100));
@@ -107,7 +106,8 @@ public:
         ui::language_pack().select(settings.getOr<String>(U"view.language", U"en"));
         set_theme(settings.getOr<String>(U"view.theme", U"light"), false);
         p.enlarge_small_text = settings.getOr<bool>(U"view.enlarge_small_text", false);
-        if (accounts.load(account_error)) if (const auto* account = accounts.find(accounts.preferred())) select_account(account->id);
+        // Load the list only. A saved preference or legacy INI must never choose a login.
+        accounts.load(account_error);
         Wave wave(4410, Arg::sampleRate = 44100);
         for (size_t i = 0; i < wave.size(); ++i) {
             double t = i / 44100.0;
@@ -130,7 +130,7 @@ public:
             if (backup && records.deserialize(backup.readAll().toUTF8())) records_status = ui::tr(U"記録をバックアップから復元しました");
             else { records_writable = false; records_status = ui::tr(U"記録ファイルを読めません。既存ファイルを保護するため、自動保存を止めています。"); }
         }
-        p.focus = username.value.empty() ? "username" : "password";
+        p.focus = "username";
     }
     uint64_t now() const { return Time::GetMillisec(); }
     bool online() const { return mode == Mode::Live && connection && connection->online(); }
@@ -231,9 +231,6 @@ public:
             notify(ui::tr(U"ホスト・ポート・ユーザー名を確認してください")); return;
         }
         if (save_login && !save_account()) return;
-        if (const auto* account = accounts.find(selected_account); account && account->host == host.value.lowercased().toUTF8() && account->port == port_number && account->username == username.value.toUTF8()) {
-            if (!accounts.prefer(selected_account, account_error)) notify(ui::tr(ui::str(account_error)));
-        }
         connection.reset(); model = {}; model.username = username.value.toUTF8(); mode = Mode::Live;
         reset_chat_views();
         port.value = Format(port_number);
