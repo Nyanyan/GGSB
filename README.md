@@ -42,7 +42,7 @@ The accounts in the screenshot are samples for illustration.
 
 Click **+ New** to add another account. To change a saved account's label or password, select it, edit the fields and click **Save changes**. **Delete** removes it from the saved list. You can save multiple servers and IDs, and scroll through the list.
 
-Each launch restores the last server address and port but leaves the ID and password blank. Selecting a saved account fills in the form. Pressing Enter does not start a login. Click **Connect** to sign in, or enable **Save ID and password when connecting** and click **Save and connect** to save the account at the same time.
+GGSB selects the last saved account you used and fills in the form at startup. You stay offline until you click **Connect**. Pressing Enter or selecting a different account leaves you on the connection screen. To save an account and connect in one step, enable **Save ID and password when connecting** and click **Save and connect**.
 
 Accounts are stored in `App/accounts.dat`, with the ID, password, label and server address encrypted together. Encryption uses Windows [DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata), so the file can normally be decrypted by the same Windows user on the same PC. When moving to another PC or Windows user, register the accounts again in that environment. Passwords are masked on screen and in the connection log during login.
 
@@ -314,7 +314,7 @@ Siv3D 0.6.16で作った、GGS（Generic Game Server）用のオセロGUIです�
 
 別のアカウントを追加するときは「＋新規」を押します。保存済みアカウントの名前やパスワードを変えるときは、一覧から選んで入力を直し、「変更を保存」を押してください。「削除」でそのアカウントを保存一覧から取り除けます。複数のサーバー・IDを保存でき、一覧はスクロールできます。
 
-起動時には前回のホストとポートを復元し、IDとパスワードは空欄にします。保存済みアカウントを選んだり、Enterキーを押したりしても接続は始まりません。ログインするには「接続する」を押してください。「接続時にID・パスワードを保存」をオンにして「保存して接続する」を押すと、保存と接続を一度に行えます。
+起動時には前回使った保存済みアカウントを自動で選択し、接続先・ID・パスワードを入力した状態で待機します。別のアカウントを選んだり、Enterキーを押したりしても接続は始まりません。ログインするには「接続する」を押してください。「接続時にID・パスワードを保存」をオンにして「保存して接続する」を押すと、保存と接続を一度に行えます。
 
 アカウントは `App/accounts.dat` に、ID・パスワード・保存名・接続先をまとめて暗号化して保存します。暗号化にはWindowsの[DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)を使い、通常は同じPCの同じWindowsユーザーで復号できます。別のPCやWindowsユーザーへ移す場合は、その環境でアカウントを登録してください。パスワードは画面上で伏せ字にし、ログイン時の通信ログでも伏せ字にします。
 

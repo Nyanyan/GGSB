@@ -60,10 +60,14 @@ inline bool Application::verify_account_workflow() {
     settings.write(U"connection", U"host", U"127.0.0.1");
     settings.write(U"connection", U"port", U"5001");
     settings.write(U"connection", U"username", U"legacy-user");
-    std::string id;
+    std::string id, other_id;
     {
         Application first{settings, AccountVault{path}};
-        if (!first.username.value.empty() || first.connection) return false;
+        if (first.username.value != U"legacy-user" || first.connection) return false;
+        first.username.value = U"other-user";
+        if (!first.save_account()) return false;
+        other_id = first.selected_account;
+        first.new_account();
         first.host.value = U"LOCALHOST"; first.port.value = U"5000";
         first.username.value = U"gui-account-test"; first.password.value = U"synthetic-gui-password";
         first.account_label.value = U"GUIテスト";
@@ -71,14 +75,15 @@ inline bool Application::verify_account_workflow() {
         id = first.selected_account;
     }
     Application reopened{settings, AccountVault{path}};
-    if (!reopened.accounts.find(id) || reopened.accounts.preferred() != id
+    if (reopened.selected_account != id || reopened.accounts.preferred() != id
         || reopened.page != ConnectionPage || reopened.mode != Mode::Offline || reopened.connection
-        || !reopened.selected_account.empty() || !reopened.account_label.value.empty()
-        || !reopened.username.value.empty() || !reopened.password.value.empty() || reopened.save_login
-        || reopened.host.value != U"127.0.0.1" || reopened.port.value != U"5001") return false;
-    reopened.select_account(id);
-    if (reopened.connection || reopened.username.value != U"gui-account-test" || reopened.password.value != U"synthetic-gui-password"
+        || reopened.save_login || reopened.username.value != U"gui-account-test" || reopened.password.value != U"synthetic-gui-password"
         || reopened.host.value != U"localhost" || reopened.port.value != U"5000" || reopened.account_label.value != U"GUIテスト") return false;
+    reopened.select_account(other_id);
+    if (reopened.connection || reopened.username.value != U"other-user" || !reopened.password.value.empty()
+        || reopened.host.value != U"127.0.0.1" || reopened.port.value != U"5001") return false;
+    reopened.delete_account();
+    reopened.select_account(id);
     reopened.delete_account();
     return reopened.accounts.accounts().empty() && reopened.password.value.empty() && reopened.selected_account.empty();
 }
