@@ -588,7 +588,7 @@ inline void Application::draw_inspector(Match& m) {
     if (p.button({1437, 497, 117, 36}, ui::tr(U"GGFをコピー"), false, ready))
         copy(export_ggf(g, m.type), ui::tr(U"GGFをコピーしました"));
     if (p.button({1313, 541, 117, 36}, ui::tr(U"棋譜を保存"))) export_record();
-    if (p.button({1437, 541, 117, 36}, flip_board ? ui::tr(U"盤の向きを戻す") : ui::tr(U"盤を反転"))) flip_board = !flip_board;
+    if (p.button({1437, 541, 117, 36}, flip_board ? ui::tr(U"盤の向きを戻す") : ui::tr(U"盤を回転"))) flip_board = !flip_board;
     p.clipped(cursor() >= 0 ? ui::tr(U"履歴閲覧中 · 着手は送信されません") : m.finished ? ui::tr(U"終局 · グラフから棋譜を再生できます") : ui::tr(U"グラフをクリックして履歴を表示"), 10, {1316, 587, 239, 19}, muted);
     p.card({1295, 632, 279, 328});
     p.label(ui::tr(U"チャット"), 17, 1314, 647, text, true);

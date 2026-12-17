@@ -462,7 +462,7 @@
     "履歴を受信しています…": "Receiving history…",
     "棋譜を保存": "Save game",
     "盤の向きを戻す": "Reset orientation",
-    "盤を反転": "Flip board",
+    "盤を回転": "Rotate",
     "履歴閲覧中 · 着手は送信されません": "Viewing history · Moves disabled",
     "終局 · グラフから棋譜を再生できます": "Finished · Click the graph to replay",
     "グラフをクリックして履歴を表示": "Click the graph to view history",
