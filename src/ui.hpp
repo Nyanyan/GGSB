@@ -13,15 +13,25 @@ inline String signed_value(double value, int decimals = 1) { return (value >= 0 
 inline void draw_eval_curves(const LineString& green, const LineString& blue_points, bool compact) {
     const bool light = current_theme == Theme::Light;
     const double solid_width = compact ? (light ? 2.2 : 1.6) : (light ? 2.8 : 2.0);
-    const double dot_width = compact ? 4.8 : 6.4;
     if (blue_points.size() > 1) blue_points.draw(solid_width, graph_blue);
-    for (size_t i = 1; i < green.size(); ++i)
-        Line{green[i - 1], green[i]}.draw(LineStyle::RoundDot, dot_width, mint);
     // Keep the square corners visible when both evaluations coincide.
     const double half_side = compact ? 3.0 : 4.0;
     const double radius = compact ? 2.6 : 3.6;
     for (const auto& point : blue_points)
         RectF{point.x - half_side, point.y - half_side, half_side * 2, half_side * 2}.draw(graph_blue);
+    // RoundDot can leave only the endpoints on short segments. Always place
+    // an interior dot and keep a gap between it and the move markers.
+    const double dot_radius = compact ? 1.9 : 2.7;
+    const double gap = compact ? 0.7 : 0.9;
+    for (size_t i = 1; i < green.size(); ++i) {
+        const Vec2 delta = green[i] - green[i - 1];
+        const double length = delta.length();
+        const int steps = Max(2, static_cast<int>(length / (radius + dot_radius + gap)));
+        const double r = Min(dot_radius, length / steps - radius - gap);
+        if (r <= 0) continue;
+        for (int j = 1; j < steps; ++j)
+            Circle{green[i - 1] + delta * (double(j) / steps), r}.draw(mint);
+    }
     for (const auto& point : green) {
         Circle{point, radius + (compact ? 0.6 : 0.8)}.draw(panel);
         Circle{point, radius}.draw(mint);
